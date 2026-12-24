@@ -1,0 +1,10 @@
+speechbrain==1.0.3
+torch==2.8.0
+torchaudio==2.8.0
+huggingface-hub==0.36.2
+faster-whisper==1.2.1
+praat-parselmouth==0.4.7
+whisper-normalizer==0.1.12
+numpy==2.2.6
+soundfile==0.13.1
+scipy==1.15.3

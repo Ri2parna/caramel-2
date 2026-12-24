@@ -12,6 +12,8 @@ It was built entirely on [Cloudy](https://cloudy.so).
 - [Download the model](https://huggingface.co/naklecha/caramel-2) from Hugging Face
 - It's free to use, including commercially
 
+Project history and decisions are in the [project handoff](docs/PROJECT_HANDOFF.md).
+
 ## set it up
 
 The easy way is to let your coding agent do it. Copy this prompt into Claude Code, Codex or Cursor. It asks what you want to make first, then sets everything up. If you don't have a Mac, it can try to get Caramel-2 running on what you do have, like an NVIDIA GPU. We've only tested it on Macs.
@@ -20,12 +22,12 @@ The easy way is to let your coding agent do it. Copy this prompt into Claude Cod
 Help me set up Caramel-2 and make something magical with it. Caramel-2 is a free, open source text-to-speech model that sounds like a real person talking. You handle the setup, I'll bring the ideas.
 
 What it can do:
-- Two English voices in one model, caramel-2-female and caramel-2-male, so two people can talk to each other.
+- Two English voices in one model, caramel-2-female and caramel-2-male, so two people can talk to each other. More voices can be added from a clean recording; the commands are in README.md. Only clone voices we have the right to use.
 - Six tones: normal, thinking, happy, excited, serious and shout.
 - Pauses. Write <p:200>, <p:500> or <p:900> in the text for a short, medium or long one. They are hints, so the exact length varies.
 - Hesitations and stutters. Type them the way people say them, like "um," or "I... I think so".
 - Laughs and breaths. They come from the model when the line calls for them. There is no tag for them.
-- A different take of the same line with another --seed. By default it makes four takes and keeps the cleanest. --best-of 1 makes one, about twice as fast.
+- A different take of the same line with another --seed. By default it makes four takes and weighs clarity, voice similarity and speaking pace. --best-of 1 makes one, about twice as fast.
 - Streaming from Python, so audio starts playing while the rest is still being made. On an M3 Pro the first sound takes about 0.2 seconds.
 - A local web page where I can type text, pick a voice and a tone, and hear it. Start it with .venv/bin/python web.py.
 - It saves 48 kHz WAV files, and everything runs offline.
@@ -44,7 +46,7 @@ What it can do:
    cd caramel-2
    uv venv --python 3.12 .venv
    uv pip install --python .venv/bin/python -r requirements.txt
-   .venv/bin/hf download naklecha/caramel-2 config.json tokenizer.json model.safetensors vocoder.safetensors voices.safetensors --local-dir weights
+   .venv/bin/python -m huggingface_hub.cli.hf download naklecha/caramel-2 config.json tokenizer.json model.safetensors vocoder.safetensors voices.safetensors --local-dir weights
    The model is about 2.4 GB. Read README.md while it downloads.
 
    If I said yes to a port, get the code and the model the same way, but leave mlx out of the install. On Linux with an NVIDIA GPU, first try MLX's own CUDA build, mlx[cuda] at the version in requirements.txt. caramel.py may run on it with few changes. If that doesn't work, or on other hardware, rewrite the MLX parts in PyTorch. The whole model is in caramel.py and the weights are ordinary safetensors files. Nobody has tested Caramel-2 off a Mac yet, so tell me how it goes, and check that the speech is clear and says the right words before you call it done.
@@ -70,7 +72,7 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 
 # download the model, about 2.4 GB
-.venv/bin/hf download naklecha/caramel-2 config.json tokenizer.json model.safetensors vocoder.safetensors voices.safetensors --local-dir weights
+.venv/bin/python -m huggingface_hub.cli.hf download naklecha/caramel-2 config.json tokenizer.json model.safetensors vocoder.safetensors voices.safetensors --local-dir weights
 ```
 
 ## make it talk
@@ -90,21 +92,123 @@ That saves a WAV file in `generations/`. Here's the male voice, and a tone:
 
 | | what to write |
 | --- | --- |
-| voice | `--voice caramel-2-female` (default) or `--voice caramel-2-male` |
+| voice | `--voice caramel-2-female` (default), `--voice caramel-2-male`, or a cloned name from `voices/` |
 | tone | `--tone normal`, `thinking`, `happy`, `excited`, `serious` or `shout` |
+| speaking pace | `--pace natural` (default), `relaxed`, `brisk` or `original` |
 | hesitations | just type them, like `um,` or `I... I think so` |
 | pauses | `<p:200>`, `<p:500>` or `<p:900>` in the text, for a short, medium or long pause |
 | a different take | `--seed 42`, or any other number |
+| fast draft | `--fast` makes one take with 7 steps, the same settings used for streaming |
 | speed | `--best-of 1` makes one take instead of four |
 | file name | `-o hello.wav` |
 
 The pauses are hints, not timers. We measured 145 takes and only 23 landed within 0.1 seconds of the number we asked for, so if the length matters, try a few seeds.
 
-By default Caramel-2 makes four takes of every line and keeps the cleanest one.
+## Speaking pace
+
+In Studio, choose **Speaking pace** below Tone. In Python, pass `pace="relaxed"` to `generate` or `generate_many`. For example, to try the slower setting from the command line, run
+
+```bash
+.venv/bin/python caramel.py --pace relaxed "Wait, you kept that little drawing I made you? You even framed it!"
+```
+
+- **Natural** prefers the reference speaker’s measured pace when available. Otherwise it aims for 175 words per minute.
+- **Relaxed** aims for 145. With Normal tone and no transcribed continuation, it also asks the model to speak slowly with natural pauses.
+- **Brisk** aims for 210.
+- **Original** restores the previous take selection with no target rate.
+
+These are preferences. Caramel chooses among intact takes with similar clarity and voice scores. It keeps the requested tone and never stretches the finished audio. Different settings can pick the same take. Try a different seed if the result still feels rushed. Fast draft, single takes, streaming and lines under five words skip pace selection.
+
+Studio and the CLI estimate words per minute from the written script and the time from first to last audible speech. Internal pauses count. Pause markers do not count as words. Estimates can be off for numbers, abbreviations or missed words. Studio shows the range for a batch, excluding lines under five words.
+
+New voice profiles can store a reference pace when the sample has at least eight words and measures between 80 and 300 words per minute. An exact transcript gives the word count directly. Without one, Caramel can count words locally using the optional Voice evaluation installation. It discards the automatic transcript. Older profiles and samples without a reliable estimate use the Natural fallback.
+
+## add a voice from a recording
+
+You can add a voice from a clean recording without retraining the model. Use a single speaker, little background noise and at least a few seconds of speech. **Only clone voices you have the right to use.**
+
+The waveform encoder isn't part of the original download. Fetch it once, about 360 MB, then build a profile:
+
+```bash
+.venv/bin/python -m huggingface_hub.cli.hf download hahihula/VoxCPM2-audiovae-safetensors audiovae.safetensors --local-dir weights
+.venv/bin/python voice_clone.py ~/Desktop/my-recording.wav --name my-voice
+.venv/bin/python caramel.py --voice my-voice "Hello there."
+```
+
+Use a mono or stereo WAV or FLAC file with at least one second of audio. Caramel reads the first 12 seconds by default. Set `--max-seconds` between 1 and 60 to change that. Trim long silences or music from the beginning first. The silence check cannot tell whether a clip contains speech or which speaker is talking.
+
+Caramel saves the profile locally in `voices/my-voice.safetensors`. Treat this file as private because it can reproduce the voice. Use a new name for each profile. Names can contain up to 48 letters, digits, dots, dashes and underscores and must start with a letter or digit. Run `.venv/bin/python voice_clone.py --list` to see usable voices or add `--dry-run` to the cloning command to check a recording without saving it.
+
+In the web app, press **Add a voice**. The recording must be on the Mac running `web.py`. Relative paths start at the project directory. Studio selects the new voice automatically. If you create one in the terminal, refresh the page to update the voice picker and history filter.
+
+## Reference transcripts
+
+Optionally enter the exact words spoken in the complete reference recording. The clip must be 1–30 seconds and the transcript can contain up to 600 characters. Caramel uses the audio and transcript together for normal tone. Expressive tones use the reference audio.
+
+```bash
+.venv/bin/python voice_clone.py ~/Desktop/rain.wav --name rain-prompt --transcript "I love the sound of rain in the morning."
+```
+
+## Voice match
+
+After installing the voice evaluation dependencies and models below, reload Studio. Choose **Enable voice matching** when adding a new voice. This adds a 192-number speaker vector from the same reference excerpt to the local profile. Treat it as private. Older Caramel profiles still work with normal generation. To use matching with one of those voices, add its original recording under a new name with matching enabled.
+
+```bash
+.venv/bin/python caramel.py --voice rain --match "Did you want to go for a walk today?"
+.venv/bin/python voice_clone.py ~/Desktop/rain.wav --name rain-caramel --enable-match
+.venv/bin/python caramel.py --voice rain-caramel --match "Did you want to go for a walk today?"
+```
+
+In Python, pass `match=True` to `generate` or `generate_many`. Matching uses four consecutive seeds per line. It skips unfinished Caramel takes, checks the spoken words with Whisper, and prioritizes the fewest word errors. Among tied takes it considers pace only within 0.025 of the best ECAPA similarity. It keeps the winning waveform at its original sample rate. The worker uses a temporary directory for scoring and removes the copies on exit. The extra checks take time, because it scores four takes.
+
+In Voice evaluation, use **Take selection** to compare a matching run against a default run using the same inputs. Only the cloning reference and requested script guide selection. Test recordings are reserved for measurement. Whisper and ECAPA both participate in selection, so their scores can favor selected takes. Check **To real** and use blind listening to judge the voice and delivery.
+
+## Voice evaluation
+
+Studio can test a new clone against separate recordings of the same speaker. The optional evaluator has its own Python environment. Set up Caramel and the AudioVAE encoder above first. Run these commands once from the project directory.
+
+```bash
+uv venv --python 3.12 .venv-eval
+uv pip install --python .venv-eval/bin/python -r requirements-eval.txt
+.venv-eval/bin/python evaluation_models.py --download
+```
+
+This downloads about 230 MB of model files for [SpeechBrain ECAPA-TDNN](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb) and [Whisper base.en](https://huggingface.co/Systran/faster-whisper-base.en). Recording analysis runs locally on the CPU. The regular Studio environment still handles speech generation.
+
+Start `.venv/bin/python web.py` and open [Voice evaluation](http://127.0.0.1:7860/evaluate).
+
+1. Use your own voice or a speaker who has agreed to cloning and evaluation. Record about 12 seconds of natural English speech for the reference. Studio uses the full file (1–60 seconds, or up to 30 when providing a transcript) to create a temporary voice. It leaves your saved voice profiles alone.
+2. Record one to six **different** sentences, one file per sentence (1–30 seconds each). Keep the same microphone and room. Try a question, a conversational line and a longer sentence. Use mono or stereo WAV or FLAC, 8–192 kHz, up to 45 MB combined. Keep each test clip separate from the reference, including when trimming longer recordings.
+3. Enter the exact words and tone for each line. Choose one to three clone versions. For Caramel, each seed starts a separate set of four takes at 16 steps. Each built-in voice reads the same line with the first seed. Leave the page open during generation and scoring.
+4. Choose **Blind test** before showing a listener the report. Play the reference and each randomized clip. Rate resemblance, naturalness and delivery from 1 to 5. Ratings are anonymous and saved only when a listener finishes. Start a new session for each listener. For accent or phrasing that matters to you, include listeners familiar with the speaker.
+5. Open **Report** to listen side by side. Repeat with the same test recordings, text, tones and seeds when comparing changes. Use descriptive run names to track which condition changed.
+
+### Reading the results
+
+- **Speaker similarity** is the cosine of two 192-dimensional speaker embeddings. Compare the clone's scores to the real speaker's readings and the two built-in controls. The latter are examples of other voices, not a population baseline. The score has no universal passing threshold. The summary uses the cloning reference. The **To real** column uses the separate recording of the same sentence. Shared words can affect that score.
+- **Pitch** uses Praat's voiced estimates from 65 to 500 Hz. The table shows the median and the 10th–90th percentile range. **Pace** divides the normalized script word count by the duration after trimming edge silence. **Pauses** count internal quiet stretches of at least 200 ms. Noise, long breaths and missing words can skew these estimates.
+- **Word error** counts inserted, deleted and substituted words after English text normalization, divided by the number of expected words. The report pools counts across clips. Check Whisper's transcript against the audio. Recognition errors, accent and nonliteral readings can all raise this number. It does not directly grade pronunciation.
+- **Listening scores** average completed sessions and clips per source. Compare these with the automated measures. A single speaker or sentence is only a spot check.
+
+Studio saves volume-adjusted, trimmed 16 kHz mono copies, scripts, transcripts, model revisions, measurements and anonymous ratings under `evaluations/<run-id>/`. Keep that directory private. **Delete** removes a run from this Mac, leaving the original files alone. These files and `.venv-eval/` are ignored by Git.
 
 ## how fast it is
 
-Measured on a MacBook Pro with an M3 Pro chip:
+To try another take in the web app, increase **Seed** by one and press **Generate**.
+With the default four takes, seed 697 uses seeds 697 through 700. Seed 698 can reuse
+three finished takes and generate just seed 701. Caramel scores all four again, so
+the same take may still win. Increase the seed by four for four fresh takes.
+
+The web app and a reused Python engine keep just the last render in memory
+(up to 16 MiB of audio and features). An identical request writes a new WAV from
+that render. Changing the text, voice, tone, guidance, steps or take count starts
+fresh. Changing only the pace can reuse the same takes unless Relaxed adds or removes a delivery instruction. Separate CLI invocations don't share this cache.
+
+For a quick draft, run `.venv/bin/python caramel.py --fast "How was your trip?"`.
+The default uses 16 steps and selects from four takes. Drafts can sound less consistent because they use fewer steps and skip that selection. Both modes save a mastered 48 kHz WAV.
+You can override either draft setting with `--steps` or `--best-of`. In Python, use `engine.generate(text, steps=7, best_of=1)`.
+
+Original benchmarks on a MacBook Pro with an M3 Pro chip:
 
 | text | audio | time to make it (default, four takes) | with `--best-of 1` |
 | --- | ---: | ---: | ---: |
@@ -120,7 +224,7 @@ It used up to 5.3 GB of memory in these tests. Each time is the average of six r
 
 ## how good it is
 
-We had each voice read 90 passages, almost 20,000 words in total. A speech recognizer wrote down what it heard, and we compared that with the original text. These are all first attempts, nothing was retried or picked by hand.
+The following benchmarks predate the speaking pace control. We had each voice read 90 passages, almost 20,000 words in total. A speech recognizer wrote down what it heard, and we compared that with the original text. These are all first attempts, nothing was retried or picked by hand.
 
 | | female | male | both |
 | --- | ---: | ---: | ---: |
@@ -165,6 +269,21 @@ path, seconds, took = engine.generate(
 
 To play audio while it's still being made, use `engine.stream(text, voice)`. It gives you chunks of 48 kHz mono audio.
 
+For several **independent lines**, use `generate_many`. With the default settings it
+processes up to four lines together. Each line keeps its own four takes, stop
+decisions and selection. Results are in input order, and the time for each file
+is measured from the start of the batch.
+
+```python
+results = engine.generate_many(["Good morning!", "Ready for another cup of coffee?"])
+for path, seconds, elapsed in results:
+    print(path, seconds, elapsed)
+```
+
+If a paragraph should sound like one continuous delivery, pass it to `generate`.
+The Metal optimizations in `caramel_metal.py` run automatically. Keep that file
+next to `caramel.py` when copying the project.
+
 ## use it in your browser
 
 ```bash
@@ -172,6 +291,13 @@ To play audio while it's still being made, use `engine.stream(text, voice)`. It 
 ```
 
 Open http://127.0.0.1:7860, type some text, pick a voice and a tone, and press Generate. It works offline too.
+Use **Fast draft** to try a line with one take and 7 steps. **Generate** still uses your selected sampling options.
+
+Check **One WAV per line** and press **Generate** to save each nonempty line
+separately. Leave **Best of** at 4 to run lines together. Other take counts and
+**Fast draft** process the lines sequentially.
+
+Use **Add a voice** to clone a recording, as described above.
 
 ## license
 

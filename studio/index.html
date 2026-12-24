@@ -1,0 +1,2002 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caramel-2 · Speech Studio</title>
+<script>
+  (() => {
+    const isEval = location.pathname === '/evaluate';
+    document.documentElement.dataset.page = isEval ? 'evaluate' : 'studio';
+    if (isEval) document.title = 'Voice evaluation · Caramel-2';
+    try {
+      const theme = localStorage.getItem('caramel-theme');
+      if (theme) document.documentElement.dataset.theme = theme;
+    } catch {}
+  })();
+</script>
+<style>
+:root {
+  font: 100%/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  --bg: #f6f6f8;
+  --paper: #fff;
+  --ink: #1d1d20;
+  --secondary: #66666f;
+  --control: #f1f1f4;
+  --hover: #e9e9ee;
+  --line: #e7e7eb;
+  --accent: #fa5827;
+  --accent-text: #c93b0a;
+  --accent-soft: #fff0e9;
+  --wave: #b9bac3;
+  --frost: rgba(251,251,253,.82);
+  --shadow: 0 6px 22px rgba(29,29,40,.04),0 1px 3px rgba(29,29,40,.05);
+  --pad: clamp(1.4rem,2.5vw,2rem);
+  --ring: #007aff;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #111113;
+  --paper: #1e1e21;
+  --ink: #fafafa;
+  --secondary: #b3b3bc;
+  --control: #2e2e32;
+  --hover: #3c3c41;
+  --line: #363639;
+  --accent: #ff693c;
+  --accent-text: #ff966e;
+  --accent-soft: #46291e;
+  --wave: #74757e;
+  --frost: rgba(24,24,26,.84);
+  --shadow: 0 6px 24px #0002;
+}
+* {box-sizing: border-box}
+body, h1, h2, p, fieldset, legend, input {margin: 0}
+body {background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased}
+:where(button, select, textarea, input) {font: inherit; color: inherit; padding: 0; border: 0; background: none}
+:where(button,select,a,input,label:has(input)) {cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation}
+:focus-visible, :is(.voice, #tones label, .filter, .timeline):has(:focus-visible) {
+  outline: 3px solid var(--ring); outline-offset: 3px;
+}
+button, .circle, .filter, .switch, .seed {display: inline-flex; align-items: center; justify-content: center; gap: .5rem}
+button, .circle, .filter {
+  min-height: 2.25rem; font-size: .875rem; font-weight: 500;
+  letter-spacing: -.012em; border-radius: 99px; white-space: nowrap;
+  transition: transform 180ms ease-out, background-color 140ms, color 140ms, opacity 140ms;
+}
+button:disabled {cursor: default; opacity: .48}
+button:not(:disabled):active, a:active, #tones label:active, .voice:active {
+  transform: scale(.965); transition-duration: 70ms;
+}
+svg {display: block; width: 1.25rem; height: 1.25rem; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round}
+.symbols {position: absolute; width: 0; height: 0}
+.chev {width: .94rem; height: .94rem}
+.circle {width: 2.25rem; height: 2.25rem; color: inherit; background: var(--control); flex-shrink: 0}
+.wrap {width: min(66rem, 92%); margin-inline: auto}
+header {position: sticky; top: 0; z-index: 2; background: var(--frost); backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%); box-shadow: 0 1px 0 #8080801f}
+header .wrap, .brand, .bar, .toolbar, .actions, .create, .setting {display: flex; align-items: center}
+header .wrap {height: 4.5rem; gap: 1.2rem}
+.brand {font-size: 1.25rem; font-weight: 680; letter-spacing: -.025em; gap: .65rem}
+.logo {width: 2.25rem; height: 2.25rem; border-radius: 27%; color: white; display: grid; place-items: center; background: linear-gradient(150deg,#ff9946 0%,#ff5d28 46%,#ff392b); box-shadow: inset 0 1px 1px #fff6,0 2px 5px #f85b2426}
+.logo svg {width: 68%; height: 68%}
+.local {margin-left: auto; display: flex; align-items: center; gap: .48rem; color: var(--secondary); font-size: .8125rem; font-weight: 500}
+.local::before {content: ""; background: #32bd62; width: .5rem; height: .5rem; border-radius: 50%}
+:root:not([data-theme=dark]) .dark, [data-theme=dark] .light {display: none}
+main {padding: clamp(2rem, 5vh, 3.75rem) 0 5rem}
+h1 {font-size: clamp(2rem, 3.4vw, 2.75rem); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; margin-bottom: 1.6rem}
+h2 {font-size: 1.55rem; font-weight: 670; line-height: 1.2; letter-spacing: -.025em}
+.panel {border-radius: 1.55rem; box-shadow: var(--shadow); border: 1px solid color-mix(in srgb, var(--line) 88%, transparent); background: var(--paper)}
+.workspace {display: grid; grid-template-columns: minmax(0,1fr) minmax(24rem,41%)}
+.editor, .direction {min-width: 0; padding: var(--pad); display: flex; flex-direction: column}
+.editor {border-right: 1px solid var(--line); padding-top: calc(var(--pad) - .25rem)}
+.bar, .setting {justify-content: space-between}
+.heading {font-size: 1.125rem; font-weight: 650; line-height: 1.45; letter-spacing: -.027em}
+.tool {padding: 0 .8rem; background: var(--control); gap: .4rem; font-size: .82rem}
+.tool svg:not(.chev) {width: 1.05rem; height: 1.05rem}
+textarea {resize: vertical; width: 100%; min-height: 11rem; flex: 1; padding: 0 .2rem 0 0; margin: 1.35rem 0; font-size: clamp(1.24rem,1.72vw,1.48rem); line-height: 1.48; letter-spacing: -.01em; caret-color: var(--accent)}
+textarea:focus {outline: none}
+textarea:focus-visible {outline: 2px solid var(--ring); outline-offset: .45rem; border-radius: .3rem}
+textarea::placeholder {color: var(--secondary)}
+.toolbar {gap: .55rem}
+#count {margin-left: auto; font-size: .815rem; color: var(--secondary); font-variant-numeric: tabular-nums}
+.direction {gap: 1.6rem}
+fieldset,legend {border: none; padding: 0; min-width: 0}
+legend {margin-bottom: .8rem}
+.voices, #tones {display: grid; gap: .75rem; grid-template-columns: 1fr 1fr}
+.voice, #tones label {position: relative; transition: transform .2s ease, box-shadow .15s, background-color .15s, color .15s; user-select: none}
+.voice {height: 7.1rem; display: flex; justify-content: space-between; align-items: flex-start; padding: .8rem .9rem; border-radius: 1.05rem; font-size: .94rem; line-height: 1.3; font-weight: 620; letter-spacing: -.02em; color: #442311; background: linear-gradient(135deg,#fff5e7,#ffddca); isolation: isolate; --choice:#fa5926}
+.voice.male {--choice:#566ce9; color: #212855; background: linear-gradient(135deg,#edf5ff,#dbdcff)}
+.voice.clone {--choice:#15936f; color: #103d32; background: linear-gradient(135deg,#ecfff8,#cdf2e4)}
+.voice.clone[data-tint="1"] {--choice:#7c52cc; color: #2f1f54; background: linear-gradient(135deg,#f6f1ff,#e3d8ff)}
+.voice.clone[data-tint="2"] {--choice:#b86b14; color: #472a0b; background: linear-gradient(135deg,#fff8eb,#f7e0be)}
+.voice.clone[data-tint="3"] {--choice:#148499; color: #0f3a44; background: linear-gradient(135deg,#ecfbff,#cbeff7)}
+.voice span {max-width: 100%; overflow-wrap: anywhere}
+.voice-actions {display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; min-height: 2.25rem}
+#deleteVoice {color: #a92820}
+:root[data-theme=dark] #deleteVoice {color: #ff9b91}
+.art {position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; z-index: -1; stroke: none}
+.voice .tick {width: 1.2rem; height: 1.2rem; padding: .14rem; background: #ffffff60; color: transparent; border-radius: 100%; box-shadow: inset 0 0 0 1.4px #1c1b3926}
+.voice:has(:checked) {box-shadow: inset 0 0 0 2px var(--choice)}
+.voice:has(:checked)::after {content:""; position: absolute; inset:0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--choice); pointer-events: none}
+.voice:has(:checked) .tick {color: white; background: var(--choice); box-shadow: none}
+.voice input, #tones input, .filter select, .timeline input {position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0}
+#tones {grid-template-columns: repeat(3,1fr); gap: .55rem}
+#tones label {display: flex; align-items: center; justify-content: center; gap: .36rem; background: var(--control); border-radius: .8rem; min-height: 2.6rem; font-size: .84rem; letter-spacing: -.012em; font-weight: 525}
+#tones svg {width: 1.13rem; height: 1.13rem}
+#tones label:has(:checked) {box-shadow: inset 0 0 0 1.4px var(--accent); background: var(--accent-soft); color: var(--accent-text)}
+.actions {border-top: 1px solid var(--line); padding: 1.25rem var(--pad); gap: 1.3rem; flex-wrap: wrap}
+#advanced {gap: .5rem; padding: 0 .6rem; margin-left: -.6rem}
+.switch {font-size: .84rem; color: var(--secondary); font-weight: 500; gap: .65rem; cursor: pointer}
+.switch::before {content:""; height: 1.2rem; width: 1px; margin-right: .7rem; background: var(--line)}
+.switch input {appearance: none; background: #aaaab364; width: 2.15rem; height: 1.32rem; border-radius: 2rem; transition: background-color .15s}
+.switch input::after {display: block; content:""; background: white; width: 1.08rem; height: 1.08rem; margin: .12rem; box-shadow: 0 1px 4px #0003; border-radius: 50%; transition: transform .23s cubic-bezier(.2,.9,.3,1)}
+.switch input:checked {background: var(--accent)}
+.switch input:checked::after {transform: translateX(.83rem)}
+.create {margin-left: auto; gap: .75rem}
+.create button, #done {padding: 0 1.38rem; height: 2.95rem; font-size: .95rem; font-weight: 600}
+#draftBtn {background: var(--control)}
+#draftBtn svg {width: 1.1rem}
+#submitBtn, #done, #cloneSubmit {color: #fff; background: linear-gradient(#ff632e,#f74a18); box-shadow: inset 0 1px 1px #ffffff42,0 2px 5px #ff5a2426}
+#submitBtn {padding-inline: 1.6rem}
+#cloneSubmit {padding-inline: 1.38rem}
+.create button.working {opacity: .85}
+.working svg {animation: spin .85s linear infinite; height: 1.1rem; width: 1.1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%}
+.working use {display: none}
+@keyframes spin {to {transform: rotate(1turn)}}
+#status {font-size: .85rem; color: var(--secondary); margin: .6rem .2rem 0; min-height: 1.4rem; overflow-wrap: anywhere}
+.error {color: #e44135 !important}
+.history {justify-content: flex-start; margin: .35rem 0 1rem; gap: .75rem}
+#total {font-size: .78rem; font-weight: 600; color: var(--secondary); background: var(--hover); padding: .14rem .5rem; border-radius: 20px; font-variant-numeric: tabular-nums}
+.filter {position: relative; margin-left: auto; padding: 0 .75rem; gap: .45rem; color: var(--secondary)}
+.filter svg:not(.chev) {width: 1.08rem}
+#reload {background: var(--paper); box-shadow: var(--shadow); color: var(--secondary)}
+#reload svg {width: 1.07rem}
+.record {display: grid; grid-template-columns: auto 10rem minmax(0,1fr) 3.2rem auto auto; gap: 1.25rem; align-items: center; margin: 0 var(--pad); padding: 1.15rem 0}
+.record + .record {border-top: 1px solid var(--line)}
+.play {width: 2.6rem; height: 2.6rem}
+.play svg {width: 1.05rem}
+.play[aria-pressed=true] {background: var(--accent); color: white}
+.meta {display: grid; gap: .16rem; min-width: 0}
+.meta strong {font-size: .94rem; font-weight: 600; letter-spacing: -.014em; text-overflow: ellipsis; overflow: hidden; white-space: nowrap}
+.meta time, .time {font-size: .8rem; color: var(--secondary); font-variant-numeric: tabular-nums}
+.time {text-align: center; font-weight: 500; font-size: .9rem}
+.download {background: transparent; color: var(--secondary)}
+.delete-record {background: transparent; color: var(--secondary)}
+.delete-record:hover {color: #c63b30}
+#confirmDelete p {margin: 1rem 0; overflow-wrap: anywhere}
+#cancelDelete {background: var(--control); padding: 0 1.1rem}
+#confirmDeleteButton {background: #b83228; color: white; padding: 0 1.2rem}
+#confirmDeleteButton:hover {filter: brightness(.95)}
+.timeline {position: relative; height: 2.85rem; color: var(--wave)}
+.timeline canvas {display: block; height: 100%; width: 100%}
+.empty {color: var(--secondary); text-align: center; padding: 3rem 1rem; font-size: .95rem}
+.menu, dialog {background: var(--paper); color: var(--ink); padding: .4rem; border: 1px solid var(--line); border-radius: 1rem; box-shadow: 0 14px 46px #1616221c,0 3px 10px #1616220a}
+.menu {position: fixed; inset: auto; margin: 0; min-width: 10.5rem; max-height: 50vh}
+.menu button {padding: .4rem .8rem; width: 100%; justify-content: start; min-height: 2.4rem; border-radius: .65rem; font-weight: 470; display: flex}
+dialog {width: min(27rem,92%); border-radius: 1.5rem; padding: 1.5rem}
+dialog::backdrop {background: #10101550; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px)}
+dialog .bar:first-child {margin-bottom: 1.2rem}
+dialog .bar:last-child {margin-top: 1.25rem}
+dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
+.setting {min-height: 3.75rem; gap: .4rem}
+.setting + .setting {border-top: 1px solid var(--line)}
+.setting label {font-size: .92rem; font-weight: 500}
+.setting select, #seed {font-size: .9rem; background: var(--control); height: 2.35rem; padding: 0 .65rem; border-radius: .65rem}
+#seed {width: 8.5rem; cursor: text}
+#cloneForm {display: grid}
+#cloneForm .setting {padding: .75rem 0}
+#cloneForm .setting[hidden] {display: none}
+#cloneForm .stack {flex-direction: column; align-items: stretch; justify-content: center; gap: .35rem}
+#cloneForm input[type=text], #cloneSeconds, #transcript {font-size: .9rem; background: var(--control); padding: 0 .65rem; border-radius: .65rem; width: 100%; cursor: text}
+#cloneForm input[type=text], #cloneSeconds {height: 2.35rem}
+#transcript {min-height: 4.7rem; padding: .7rem; border-radius: .75rem; font-size: .95rem; margin: 0; resize: vertical}
+#transcriptField p {margin: .2rem 0 0}
+#durationField label {margin-right: auto}
+#cloneSeconds {width: 5rem; text-align: center}
+#cloneForm .setting > span {font-size: .86rem; color: var(--secondary)}
+#cloneError:empty {display: none}
+#reset {color: var(--accent-text)}
+@media (hover:hover) {
+  :is(.menu button,.circle,#advanced,.filter,.tool,#draftBtn,#tones label):hover {background-color: var(--hover)}
+  #submitBtn:hover,#done:hover,#cloneSubmit:hover {filter: brightness(.96)}
+  .voice:hover {filter: saturate(1.15)}
+}
+@media (max-width: 960px) {
+  .wrap {width: 95%}
+  .workspace {grid-template-columns: minmax(0,1fr) 22rem}
+  .actions {gap: .7rem}
+  .create button {padding-inline: 1rem !important}
+  .toolbar {flex-wrap: wrap}
+  .record {grid-template-columns: auto 8.8rem minmax(0,1fr) 3rem auto auto; gap: 1rem}
+}
+@media (max-width: 790px) {
+  .wrap {width: min(93%,39rem)}
+  header .wrap {height: 3.8rem; gap: .8rem}
+  .brand {font-size: 1.1rem}
+  .logo {width: 2rem; height: 2rem}
+  .workspace {display: block}
+  .editor {border-right: 0; border-bottom: 1px solid var(--line)}
+  textarea {flex: auto; min-height: 7rem; height: 8rem; font-size: 1.2rem; margin: 1rem 0}
+  .direction {gap: 1.15rem}
+  .voice {height: 6.4rem}
+  .create {width: 100%; display: grid; grid-template-columns: 2fr 3fr}
+  .actions {justify-content: space-between; padding-top: .75rem}
+  .switch::before {display: none}
+  .record {grid-template-columns: auto minmax(0,1fr) auto auto auto; gap: 0 .85rem; padding: 1rem 0 .55rem}
+  .timeline {grid-row: 2; grid-column: 1/-1; margin-top: .25rem}
+  .timeline input {touch-action: pan-y}
+  .history {gap: .45rem}
+  .setting select,#seed {font-size: 1rem}
+}
+@media (max-width: 490px) {
+  :root {--pad: 1.05rem}
+  main {padding-top: 1.6rem}
+  h1 {margin-bottom: 1rem}
+  h2 {font-size: 1.28rem}
+  .panel {border-radius: 1.25rem}
+  .tool {font-size: .77rem; padding: 0 .6rem; gap: .27rem}
+  #count {font-size: .74rem}
+  .local {font-size: .75rem}
+  .filter {padding: 0 .25rem; font-size: .8rem; gap: .2rem}
+  .filter svg:first-child {display: none}
+  #tones {gap: .38rem}
+  #tones label {font-size: .78rem; gap: .18rem; min-height: 2.75rem}
+  #status {font-size: .77rem}
+  .create button {font-size: .88rem; padding-inline: .5rem !important; gap: .35rem}
+  #advanced, .switch {font-size: .8rem}
+  .voice {height: 5.9rem; font-size: .85rem}
+  .record {gap: 0 .45rem}
+  .meta time {font-size: .73rem}
+  #total {display: none}
+}
+@media (max-width: 365px) {
+  .local {font-size: 0}
+  .create svg, #tones svg {display: none}
+  .switch, #advanced {gap: .3rem; font-size: .74rem}
+  .tool {padding-inline: .45rem}
+  .filter .chev {display: none}
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  header {background: var(--paper); backdrop-filter: none}
+  dialog::backdrop {backdrop-filter: none; background: #0008}
+}
+@media (prefers-contrast: more) {
+  :root, :root[data-theme] {--line: currentColor; --secondary: var(--ink); --wave: var(--ink)}
+  .circle, .menu button, .tool, #tones label, .switch input, #cloneForm input {border: 1px solid}
+  #submitBtn, #done, #cloneSubmit, :root[data-page="evaluate"] #evaluatePage button.primary {background: #b0360b}
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {transition: none !important; animation: none !important}
+  .working svg {display: none}
+}
+.page-title {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.8rem; margin-bottom:1.6rem}
+.page-title h1 {margin:0}
+.page-title a, .brand-link {color:var(--accent-text); font-size:.92rem; font-weight:600; text-decoration:none}
+.page-title a:hover, .brand-link:hover {text-decoration:underline}
+[hidden] {display:none!important}
+#transcriptHint, #matchHelp, #paceHelp {color:var(--secondary); font-size:.9rem}
+#paceHelp {margin-top:.35rem; line-height:1.4}
+#pace {min-width:8rem; max-width:65%}
+#matchHelp {margin:.35rem 0 0}
+
+.page-title nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; }
+.page-title nav [hidden] { display: none; }
+
+/* View switching */
+:root[data-page="studio"] #evaluatePage,
+:root[data-page="evaluate"] #studioPage,
+:root[data-page="evaluate"] #studioDialogs {display:none!important}
+
+/* Voice evaluation styles */
+.brand {text-decoration:none; color:inherit}
+:root[data-page="evaluate"] main {max-width:60rem}
+:root[data-page="evaluate"] .panel {padding:var(--pad); margin-bottom:1.6rem}
+:root[data-page="evaluate"] summary {cursor:pointer; font-size:1.28rem; font-weight:650; letter-spacing:-.025em}
+:root[data-page="evaluate"] h2 {font-size:1.28rem}
+:root[data-page="evaluate"] h3 {font-size:1.1rem; margin:.5rem 0}
+:root[data-page="evaluate"] p, :root[data-page="evaluate"] small, :root[data-page="evaluate"] .footer {font-size:.92rem; color:var(--secondary); line-height:1.55}
+:root[data-page="evaluate"] p {margin:.5rem 0 1rem}
+:root[data-page="evaluate"] #error:not(:empty), :root[data-page="evaluate"] #missing {background:var(--accent-soft); color:var(--accent-text); border-radius:.8rem; padding:1rem}
+:root[data-page="evaluate"] #evaluatePage button {background:var(--control); padding:.5rem 1rem}
+:root[data-page="evaluate"] #evaluatePage button:hover {background:var(--hover)}
+:root[data-page="evaluate"] #evaluatePage button.primary {color:#fff; background:linear-gradient(#ff632e,#f74a18); box-shadow:inset 0 1px 1px #ffffff42, 0 2px 5px #ff5a2426; font-weight:600; min-height:2.75rem; padding-inline:1.35rem}
+:root[data-page="evaluate"] #evaluatePage button.primary:hover {filter:brightness(.96)}
+:root[data-page="evaluate"] .pair {display:grid; grid-template-columns:minmax(0, .82fr) minmax(0,1.18fr); gap:clamp(1.25rem,6vw,4.5rem); margin:1.5rem 0; border-top:1px solid var(--line); padding-top:1.6rem}
+:root[data-page="evaluate"] .pair > * {min-width:0}
+:root[data-page="evaluate"] .stack, :root[data-page="evaluate"] .stack label {display:grid; gap:.95rem; grid-template-columns:minmax(0,1fr)}
+:root[data-page="evaluate"] .stack label {gap:.45rem; font-size:.87rem; font-weight:550}
+:root[data-page="evaluate"] input, :root[data-page="evaluate"] select, :root[data-page="evaluate"] textarea {border-radius:.75rem; padding:.7rem .9rem; background:var(--control); font-size:.95rem; font-weight:400; margin:0; width:100%; min-height:auto; min-width:0}
+:root[data-page="evaluate"] select {appearance:auto}
+:root[data-page="evaluate"] input:not([type=file]), :root[data-page="evaluate"] textarea {cursor:text}
+:root[data-page="evaluate"] input::file-selector-button {border:0; padding:.4rem .6rem; margin-right:.7rem; background:var(--paper); border-radius:.45rem; color:inherit; cursor:pointer}
+:root[data-page="evaluate"] fieldset.stack {padding-bottom:1rem}
+:root[data-page="evaluate"] fieldset.stack + fieldset {padding-top:1rem; border-top:1px solid var(--line)}
+:root[data-page="evaluate"] .bar, :root[data-page="evaluate"] .footer, :root[data-page="evaluate"] .buttons {display:flex; align-items:center; flex-wrap:wrap; gap:.65rem}
+:root[data-page="evaluate"] .footer {justify-content:space-between; border-top:1px solid var(--line); margin-top:1.5rem; padding-top:1.25rem}
+:root[data-page="evaluate"] .footer p {max-width:32rem; margin:0}
+:root[data-page="evaluate"] progress {width:100%; accent-color:var(--accent); margin-top:1.2rem}
+:root[data-page="evaluate"] #archive, :root[data-page="evaluate"] #report > .panel {margin-top:1.5rem}
+:root[data-page="evaluate"] .scroll {overflow-x:auto; margin-top:1rem}
+:root[data-page="evaluate"] table {border-collapse:collapse; width:100%; text-align:left; white-space:nowrap; font-size:.88rem; font-variant-numeric:tabular-nums}
+:root[data-page="evaluate"] td, :root[data-page="evaluate"] th {padding:.8rem .6rem; border-bottom:1px solid var(--line)}
+:root[data-page="evaluate"] th {color:var(--secondary); font-size:.8rem; font-weight:550}
+:root[data-page="evaluate"] td:first-child, :root[data-page="evaluate"] th:first-child {padding-left:0}
+:root[data-page="evaluate"] td strong, :root[data-page="evaluate"] td small {display:block; max-width:14rem; overflow-wrap:anywhere; white-space:normal}
+:root[data-page="evaluate"] td small {font-size:.8rem}
+:root[data-page="evaluate"] #runs .panel {padding:0 var(--pad) 1rem}
+:root[data-page="evaluate"] #runs td:nth-child(3), :root[data-page="evaluate"] tr.clone td:first-child, :root[data-page="evaluate"] .eyebrow {color:var(--accent-text); font-weight:650}
+:root[data-page="evaluate"] .eyebrow {font-size:.83rem; margin:0}
+:root[data-page="evaluate"] audio {display:none}
+:root[data-page="evaluate"] .players {display:grid; gap:.9rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); margin-top:1.4rem}
+:root[data-page="evaluate"] .player {background:var(--control); padding:1rem; border-radius:.95rem; min-width:0; display:grid; gap:.55rem}
+:root[data-page="evaluate"] .player-head {display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-width:0}
+:root[data-page="evaluate"] .player-head strong {font-size:.9rem; overflow-wrap:anywhere}
+:root[data-page="evaluate"] .player-row {display:grid; grid-template-columns:auto minmax(0,1fr) 2.9rem; gap:.65rem; align-items:center}
+:root[data-page="evaluate"] #evaluatePage .player-row .play {width:2.35rem; height:2.35rem; min-height:2.35rem; padding:0; background:var(--paper)}
+:root[data-page="evaluate"] #evaluatePage .player-row .play[aria-pressed=true] {background:var(--accent); color:white}
+:root[data-page="evaluate"] #evaluatePage .player-row .play[aria-pressed=true]:hover {background:var(--accent); filter:brightness(.95)}
+:root[data-page="evaluate"] .player-row .timeline {height:2.4rem}
+:root[data-page="evaluate"] .player-row .timeline input {padding:0; border-radius:0; background:transparent; cursor:pointer}
+:root[data-page="evaluate"] .player-row .time {font-size:.8rem; text-align:right}
+:root[data-page="evaluate"] .player p {font-size:.85rem; margin:0; overflow-wrap:anywhere}
+:root[data-page="evaluate"] #report h2, :root[data-page="evaluate"] #report h3, :root[data-page="evaluate"] #script {overflow-wrap:anywhere}
+:root[data-page="evaluate"] #listen {max-width:40rem; margin:auto}
+:root[data-page="evaluate"] .listen-progress {height:.35rem; background:var(--control); border-radius:99px; overflow:hidden; margin:.65rem 0 1rem}
+:root[data-page="evaluate"] .listen-progress span {display:block; height:100%; width:0; background:var(--accent); border-radius:inherit; transition:width 220ms ease}
+:root[data-page="evaluate"] .shortcuts {font-size:.8rem; color:var(--secondary); margin:.75rem 0 0}
+:root[data-page="evaluate"] kbd {font:500 .74rem/1 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--control); border:1px solid var(--line); border-radius:.35rem; padding:.18rem .38rem; color:var(--ink)}
+:root[data-page="evaluate"] #elapsedEval {font-size:.86rem; color:var(--secondary); font-variant-numeric:tabular-nums; margin:.6rem 0 0}
+:root[data-page="evaluate"] #counter {margin-bottom:.3rem; color:var(--accent-text); font-weight:600}
+:root[data-page="evaluate"] #questions fieldset {margin-top:1.4rem; display:flex; gap:.7rem}
+:root[data-page="evaluate"] legend {font-weight:550; font-size:.94rem}
+:root[data-page="evaluate"] #questions label {position:relative; flex:1; text-align:center; padding:.55rem; background:var(--control); border-radius:.7rem}
+:root[data-page="evaluate"] #questions input {position:absolute; opacity:0; inset:0; height:100%; cursor:pointer}
+:root[data-page="evaluate"] #questions label:has(:checked) {background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent); color:var(--accent-text); font-weight:650}
+:root[data-page="evaluate"] #questions label:has(:focus-visible) {outline:2px solid var(--ring)}
+@media(max-width:690px) {
+  :root[data-page="evaluate"] .pair {grid-template-columns:minmax(0,1fr); gap:.4rem}
+  :root[data-page="evaluate"] .footer button {width:100%}
+  :root[data-page="evaluate"] #runs .panel {padding:0 .8rem .8rem}
+  :root[data-page="evaluate"] input, :root[data-page="evaluate"] select, :root[data-page="evaluate"] textarea {font-size:1rem}
+}
+
+/* Shared UX enhancements: toast, clone dropzone, richer generation metadata */
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(1.1rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(92vw, 30rem);
+  padding: .68rem 1.05rem;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: .86rem;
+  font-weight: 520;
+  box-shadow: 0 10px 30px #0004;
+  cursor: pointer;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#toast.error {background: #b83228; color: #fff}
+.meta-head {display:flex; align-items:center; gap:.35rem; min-width:0; flex-wrap:wrap}
+.meta-chips {display:flex; flex-wrap:wrap; gap:.28rem}
+.chip {font-size:.69rem; font-weight:600; color:var(--secondary); background:var(--control); border-radius:99px; padding:.08rem .46rem; line-height:1.4; white-space:nowrap; font-variant-numeric:tabular-nums}
+.chip.accent {color:var(--accent-text); background:var(--accent-soft)}
+.snippet {font-size:.79rem; color:var(--secondary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap}
+.dropzone {
+  position: relative;
+  display: grid;
+  gap: .3rem;
+  place-items: center;
+  text-align: center;
+  padding: 1rem .9rem;
+  border: 1.5px dashed color-mix(in srgb, var(--secondary) 45%, transparent);
+  border-radius: .85rem;
+  background: var(--control);
+  font-size: .84rem;
+  color: var(--secondary);
+  transition: border-color 140ms, background-color 140ms;
+}
+.dropzone.drag {border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text)}
+.dropzone input[type=file] {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+.dropzone strong {font-size:.86rem; color:var(--ink); font-weight:600; overflow-wrap:anywhere}
+.dropzone-file {display:flex; align-items:center; justify-content:space-between; gap:.5rem; width:100%; font-size:.82rem; position:relative; z-index:1}
+.dropzone-file span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); font-weight:550}
+#cloneClear {min-height:1.8rem; padding:0 .65rem; font-size:.76rem; background:var(--paper); position:relative; z-index:2}
+#clonePathWrap {font-size:.82rem; color:var(--secondary)}
+#clonePathWrap summary {cursor:pointer; user-select:none; padding:.15rem 0; font-weight:520}
+#clonePathWrap input {margin-top:.4rem}
+</style>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-16v20m4-15v10m4-12v14m4-9v4" stroke-width="2.3"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 14A9 9 0 0 1 10 3.1 9 9 0 1 0 20.9 14Z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" stroke-width="2.3"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7" stroke-width="3"/></symbol>
+  <symbol id="examples" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="3"/><path d="M5 5h14M8 2h8"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="3.5"/></symbol>
+  <symbol id="bubble" viewBox="0 0 24 24"><path d="M3 11a9 8 0 1 1 5 7.2L3 20l1.4-4.8Q3 13.4 3 11Z"/><path d="M8.5 11h.1m3.4 0h.1m3.4 0h.1" stroke-width="2.2"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7Z" /></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.7q0-1 1-.45l12 7q1.2.75 0 1.5l-12 7q-1 .55-1-.45Z" fill="currentColor"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M19.5 9A8 8 0 1 0 20 14M20 4v5h-5"/></symbol>
+  <symbol id="normal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M9 10v.6m6-.6v.6M9 15q3 1.6 6 0"/></symbol>
+  <symbol id="thinking" viewBox="0 0 24 24"><path d="M7 15a4 4 0 0 1-2-7 4 4 0 0 1 5-4 5 5 0 0 1 8 2 5 5 0 0 1 0 9 4 4 0 0 1-6 1 4 4 0 0 1-5-1Z"/><circle cx="6" cy="19" r="1.2"/><path d="M3 22h.1"/></symbol>
+  <symbol id="happy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M7.8 10q1.4-2.6 2.8 0m2.8 0q1.4-2.6 2.8 0M8 14q4 6 8 0"/></symbol>
+  <symbol id="excited" viewBox="0 0 24 24"><path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Zm8-2v6m-3-3h6m-1 11v4m-2-2h4"/></symbol>
+  <symbol id="serious" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="m7.8 9 2.4 1m3.6 0 2.4-1M9 15h6"/></symbol>
+  <symbol id="shout" viewBox="0 0 24 24"><path d="M3 9h5l9-5v16l-9-5H3Zm5 0v6m-3 0 1 5h3l-1-5m12-7q3 4 0 8"/></symbol>
+  <symbol id="filter-icon" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M9 18h6" stroke-width="2"/></symbol>
+  <symbol id="dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 8h.1M12 12h.1M16 16h.1M8 16h.1M16 8h.1" stroke-width="2.7"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-width="2.1"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></symbol>
+</svg>
+
+<header><div class="wrap">
+  <a class="brand" href="/"><span class="logo"><svg aria-hidden="true"><use href="#wave"/></svg></span>Caramel-2</a>
+  <span class="local">Running locally</span>
+  <button type="button" class="circle" id="themeBtn" aria-label="Switch theme">
+    <svg class="light"><use href="#moon"/></svg><svg class="dark"><use href="#sun"/></svg>
+  </button>
+</div></header>
+
+<main class="wrap" id="studioPage">
+  <div class="page-title"><h1>Speech Studio</h1>
+    <nav><a href="/evaluate">Voice evaluation <span aria-hidden="true">→</span></a></nav>
+  </div>
+  <form id="form" class="panel">
+    <div class="workspace">
+      <div class="editor">
+        <div class="bar">
+          <label for="text" class="heading">Script</label>
+          <button type="button" class="tool" popovertarget="examplesMenu">
+            <svg><use href="#examples"/></svg>Examples<svg class="chev"><use href="#down"/></svg>
+          </button>
+          <div id="examplesMenu" class="menu" popover></div>
+        </div>
+        <textarea id="text" name="text" required placeholder="Type or paste your script…">Wait... you kept that little drawing I made you? Oh, wow. I thought we'd lost it in the move. You even framed it!</textarea>
+        <div class="toolbar">
+          <button type="button" class="tool" popovertarget="pauseMenu"><svg><use href="#pause"/></svg>Pause<svg class="chev"><use href="#down"/></svg></button>
+          <div id="pauseMenu" class="menu" popover></div>
+          <button type="button" class="tool" popovertarget="hesitationMenu"><svg><use href="#bubble"/></svg>Hesitation<svg class="chev"><use href="#down"/></svg></button>
+          <div id="hesitationMenu" class="menu" popover></div>
+          <span id="count"></span>
+        </div>
+      </div>
+      <div class="direction">
+        <fieldset>
+          <legend class="heading">Voice</legend>
+          <div class="voices" id="voices"></div>
+          <div class="voice-actions">
+            <button type="button" class="tool" id="cloneOpen"><svg><use href="#plus"/></svg>Add a voice</button>
+            <button type="button" class="tool" id="deleteVoice" hidden>Delete voice</button>
+          </div>
+        </fieldset>
+        <p id="transcriptHint" hidden></p>
+        <div id="matchPanel" hidden>
+          <label class="switch"><input type="checkbox" id="matchVoice" role="switch" aria-describedby="matchHelp">Voice match</label>
+          <p id="matchHelp">Checks four takes for wording and voice similarity. Takes longer.</p>
+        </div>
+        <fieldset id="tonePanel">
+          <legend class="heading">Tone</legend>
+          <div id="tones"></div>
+        </fieldset>
+        <div>
+          <div class="setting">
+            <label for="pace">Speaking pace</label>
+            <select id="pace" aria-describedby="paceHelp">
+              <option value="natural">Natural</option>
+              <option value="relaxed">Relaxed</option>
+              <option value="brisk">Brisk</option>
+              <option value="original">Original</option>
+            </select>
+          </div>
+          <p id="paceHelp"></p>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="advanced" aria-haspopup="dialog"><svg><use href="#sliders"/></svg>Advanced</button>
+      <label class="switch"><input type="checkbox" id="separateLines" role="switch">One WAV per line</label>
+      <div class="create">
+        <button type="submit" id="draftBtn" title="Generate one take with 7 steps"><svg><use href="#bolt"/></svg>Fast draft</button>
+        <button type="submit" id="submitBtn" aria-keyshortcuts="Meta+Enter Control+Enter" title="Generate speech (⌘ Enter)"><svg><use href="#wave"/></svg>Generate speech</button>
+      </div>
+    </div>
+  </form>
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <div class="bar history">
+    <h2>Generations</h2><span id="total" hidden></span>
+    <div class="filter"><svg><use href="#filter-icon"/></svg><span id="filterLabel">All voices</span><svg class="chev"><use href="#down"/></svg>
+      <select aria-label="Filter generations by voice" id="filter">
+        <option value="">All voices</option>
+      </select>
+    </div>
+    <button class="circle" id="reload" aria-label="Refresh generations" title="Refresh generations"><svg><use href="#refresh"/></svg></button>
+  </div>
+  <section id="list" class="panel" aria-label="Generations"></section>
+  <template id="record">
+    <article class="record">
+      <button class="circle play"><svg><use href="#play"/></svg></button>
+      <div class="meta">
+        <div class="meta-head"><strong></strong><div class="meta-chips" hidden></div></div>
+        <span class="snippet" hidden></span>
+        <time></time>
+      </div>
+      <div class="timeline">
+        <canvas height="42" aria-hidden="true"></canvas>
+        <input type="range" min="0" value="0" step="0.01">
+      </div>
+      <span class="time"></span>
+      <a class="circle download"><svg><use href="#download"/></svg></a>
+      <button type="button" class="circle delete-record"><svg><use href="#trash"/></svg></button>
+    </article>
+  </template>
+</main>
+
+<dialog id="confirmDelete" aria-labelledby="deleteTitle" aria-describedby="deleteMessage">
+  <h2 id="deleteTitle">Confirm deletion</h2>
+  <p id="deleteMessage"></p>
+  <div class="bar"><button type="button" id="cancelDelete">Cancel</button><button type="button" id="confirmDeleteButton">Delete</button></div>
+</dialog>
+<div id="studioDialogs">
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="bar"><h2 id="settingsTitle">Advanced settings</h2>
+    <button class="circle" id="closeSettings" aria-label="Close settings"><svg><use href="#close"/></svg></button>
+  </div>
+  <div class="setting">
+    <label for="seed">Seed</label>
+    <div class="seed">
+      <input type="number" id="seed" value="697" min="0" max="4294967295" required>
+      <button type="button" class="circle" id="random" aria-label="Randomize seed" title="Randomize seed"><svg><use href="#dice"/></svg></button>
+    </div>
+  </div>
+  <p>Change the seed to try a different take.</p>
+  <div class="setting"><label for="schedule">Guidance</label>
+    <select id="schedule">
+      <option value="cosine125_180">Cosine 1.25 → 1.80</option>
+      <option value="cosine130_185">Cosine 1.30 → 1.85</option>
+      <option value="linear120_185">Linear 1.20 → 1.85</option>
+      <option value="flat125">Flat 1.25</option>
+    </select>
+  </div>
+  <div class="setting"><label for="steps">Steps</label>
+    <select id="steps"><option value="16">16 · Best quality</option><option value="10">10 · Faster</option></select>
+  </div>
+  <div class="setting"><label for="best_of">Best of</label>
+    <select id="best_of"><option value="4">4 · Cleanest</option><option value="2">2 · Balanced</option><option value="1">1 · Single take</option></select>
+  </div>
+  <div class="bar"><button id="reset">Reset defaults</button><button id="done">Done</button></div>
+</dialog>
+
+<dialog id="cloneDialog" aria-labelledby="cloneTitle">
+  <div class="bar"><h2 id="cloneTitle">Add a voice</h2>
+    <button type="button" class="circle" id="cloneClose" aria-label="Close"><svg><use href="#close"/></svg></button>
+  </div>
+  <form id="cloneForm">
+    <p>Use a clean WAV or FLAC of one person you have permission to clone. Include at least eight words to estimate their speaking pace.</p>
+    <div class="setting stack">
+      <label for="cloneName">Voice name</label>
+      <input type="text" id="cloneName" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" maxlength="48"
+             placeholder="my-voice" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="setting stack">
+      <label for="cloneFile">Reference recording</label>
+      <div class="dropzone" id="cloneDrop">
+        <input type="file" id="cloneFile" accept=".wav,.flac" aria-label="Choose a WAV or FLAC recording">
+        <div id="cloneDropPrompt"><strong>Drop WAV or FLAC here</strong> or click to browse (max 45 MB)</div>
+        <div class="dropzone-file" id="cloneFileInfo" hidden>
+          <span id="cloneFileName"></span>
+          <button type="button" id="cloneClear">Clear</button>
+        </div>
+      </div>
+      <details id="clonePathWrap">
+        <summary>Or enter a path on this Mac</summary>
+        <input type="text" id="clonePath" placeholder="/path/to/recording.wav"
+               autocomplete="off" spellcheck="false" aria-label="Recording path on this Mac">
+      </details>
+    </div>
+    <div id="transcriptField" class="setting stack">
+      <label for="transcript">Exact words in the recording (optional)</label>
+      <textarea id="transcript" rows="3" maxlength="600" placeholder="I love the sound of rain in the morning."></textarea>
+      <p id="clipHelp">With a transcript, use the exact words from the complete clip (1–30 seconds). Normal tone uses the transcript. Other tones use the audio alone.</p>
+    </div>
+    <div id="durationField" class="setting">
+      <label for="cloneSeconds">Use first</label>
+      <input type="number" id="cloneSeconds" value="12" min="1" max="60" step="1" required>
+      <span>seconds</span>
+    </div>
+    <div id="enrollField" class="setting stack" hidden>
+      <label class="switch"><input type="checkbox" id="enrollMatch" role="switch">Enable voice matching</label>
+      <p>Store a speaker vector with this Caramel profile to compare generated takes locally.</p>
+    </div>
+    <p id="cloneError" class="error" role="alert"></p>
+    <div class="bar"><button type="button" id="cloneCancel">Cancel</button>
+      <button type="submit" id="cloneSubmit">Clone voice</button></div>
+  </form>
+</dialog>
+</div>
+
+<main class="wrap" id="evaluatePage" hidden>
+  <div class="page-title"><h1>Voice evaluation</h1><a href="/">← Speech Studio</a></div>
+  <p id="error" role="alert"></p>
+  <section id="home">
+    <details class="panel" id="setup" open>
+      <summary>New evaluation</summary>
+      <p id="missing" hidden>Evaluation is unavailable. Follow the Voice evaluation setup in the README, then reload this page.</p>
+      <form id="experiment">
+        <div class="pair">
+          <div><h2>Cloning reference</h2>
+            <p>Choose a clean recording of one speaker you have permission to clone. The full clip creates a temporary voice for this run.</p>
+          </div>
+          <div class="stack">
+            <label>Run name<input id="name" maxlength="60" placeholder="Morning read · take 1" required></label>
+            <label>Reference · 1–60 seconds<input type="file" id="reference" accept=".wav,.flac" required></label>
+            <label>Exact words of the reference (optional)
+              <textarea id="referenceTranscript" rows="3" maxlength="600"></textarea>
+              <small>With a transcript, use a complete clip of 1–30 seconds. Normal tone uses the transcript. Other tones use the audio alone.</small>
+            </label>
+            <label>Clone versions per sentence<select id="seeds"><option value="1">1 seed · 697</option><option value="2" selected>2 seeds · 697, 701</option><option value="3">3 seeds · 697, 701, 705</option></select></label>
+            <label>Take selection<select id="match"><option value="">Default for each engine</option><option value="on">Voice match · four takes per clone (slower)</option></select></label>
+          </div>
+        </div>
+        <div class="pair">
+          <div><h2>Test recordings</h2>
+            <p>Record the same speaker reading new sentences. Keep these recordings separate from the reference. Enter the exact words spoken in each clip.</p>
+            <p>Caramel will read each line in the clone and both built-in voices, using four takes and 16 steps.</p>
+          </div>
+          <div><div id="lines"></div><button id="add" type="button">+ Add sentence</button></div>
+        </div>
+        <div class="footer">
+          <p>WAV or FLAC · 45 MB total. Audio, transcripts and ratings stay on this Mac until you delete the run.</p>
+          <button class="primary" id="start">Run evaluation</button>
+        </div>
+      </form>
+    </details>
+    <div class="panel" id="pending" role="status" hidden>
+      <h2 id="phase">Preparing recordings</h2><progress></progress>
+      <p id="elapsedEval">Elapsed 0.0 s</p>
+      <p>Keep this page open. Larger evaluations can take several minutes.</p>
+    </div>
+    <section id="archive">
+      <h2>Saved evaluations</h2>
+      <p>Mean speaker similarity to the reference. Higher values indicate more similar voices. Compare runs with the same recordings and scripts.</p>
+      <div id="runs"></div>
+    </section>
+  </section>
+  <section id="report" hidden></section>
+  <section id="listen" class="panel" hidden>
+    <div class="bar"><h2>Blind listening</h2><button id="exit">End session</button></div>
+    <p>Listen to the reference, then rate each unlabeled clip. The order changes for each listener. You can replay either clip.</p>
+    <div id="anchor"></div>
+    <p id="counter"></p>
+    <div class="listen-progress" aria-hidden="true"><span id="listenBar"></span></div>
+    <h3 id="script"></h3>
+    <div id="candidate"></div>
+    <p class="shortcuts">Shortcuts: <kbd>Space</kbd> play/pause clip · <kbd>R</kbd> play/pause reference · <kbd>1</kbd>–<kbd>5</kbd> rate</p>
+    <form id="score"><div id="questions"></div><div class="footer"><span>1 = very poor · 5 = excellent</span><button class="primary" id="next">Next clip</button></div></form>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<template id="line">
+  <fieldset class="stack">
+    <div class="bar"><strong></strong><button type="button">Remove</button></div>
+    <label>Recording · 1–30 seconds<input type="file" accept=".wav,.flac" required></label>
+    <label>Spoken sentence<textarea rows="2" required maxlength="240" placeholder="I went to the grocery store this morning."></textarea></label>
+    <label>Tone<select><option>normal</option><option>thinking</option><option>happy</option><option>excited</option><option>serious</option><option>shout</option></select></label>
+  </fieldset>
+</template>
+
+<script>
+const shared = (() => {
+  const themeBtn = document.getElementById('themeBtn');
+  const confirmDialog = document.getElementById('confirmDelete');
+  const cancelBtn = document.getElementById('cancelDelete');
+  const confirmBtn = document.getElementById('confirmDeleteButton');
+  const themeListeners = [];
+
+  if (document.documentElement.dataset.page === 'studio') {
+    document.querySelector('header .brand')?.removeAttribute('href');
+  }
+
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    const other = theme === 'dark' ? 'light' : 'dark';
+    themeBtn.title = `Switch to ${other} mode`;
+    themeBtn.setAttribute('aria-label', themeBtn.title);
+    for (const fn of themeListeners) fn(theme);
+  }
+  setTheme(document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  themeBtn.onclick = () => {
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    setTheme(theme);
+    try { localStorage.setItem('caramel-theme', theme); } catch {}
+  };
+
+  confirmDialog.onclick = event => {
+    if (event.target !== confirmDialog) return;
+    const r = confirmDialog.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
+      confirmDialog.close('cancel');
+    }
+  };
+  confirmDialog.oncancel = () => { confirmDialog.returnValue = 'cancel'; };
+
+  function confirmAction(title, message, confirmLabel = 'Delete') {
+    document.getElementById('deleteTitle').textContent = title;
+    document.getElementById('deleteMessage').textContent = message;
+    confirmBtn.textContent = confirmLabel;
+    return new Promise(resolve => {
+      confirmDialog.onclose = () => resolve(confirmDialog.returnValue === 'confirm');
+      cancelBtn.onclick = () => confirmDialog.close('cancel');
+      confirmBtn.onclick = () => confirmDialog.close('confirm');
+      confirmDialog.returnValue = 'cancel';
+      confirmDialog.showModal();
+      cancelBtn.focus();
+    });
+  }
+
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  toastEl.onclick = () => {
+    clearTimeout(toastTimer);
+    toastEl.hidden = true;
+  };
+  function toast(message, isError = false) {
+    clearTimeout(toastTimer);
+    if (!message) {
+      toastEl.hidden = true;
+      return;
+    }
+    toastEl.textContent = message;
+    toastEl.classList.toggle('error', isError);
+    toastEl.hidden = false;
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, isError ? 6000 : 3500);
+  }
+
+  function formatElapsed(ms) {
+    const s = Math.max(0, ms / 1000);
+    if (s < 60) return `${s.toFixed(1)} s`;
+    const m = Math.floor(s / 60);
+    const rem = Math.floor(s % 60);
+    return `${m}:${String(rem).padStart(2, '0')}`;
+  }
+  function startTimer(onTick) {
+    const t0 = performance.now();
+    const id = setInterval(() => onTick(formatElapsed(performance.now() - t0)), 100);
+    return () => clearInterval(id);
+  }
+
+  const clock = seconds => `${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2, '0')}`;
+  const durationLabel = seconds => clock(Math.max(1, Math.round(seconds)));
+  function drawTimeline(timeline) {
+    const canvas = timeline.querySelector('canvas');
+    const w = timeline.clientWidth, h = timeline.clientHeight;
+    if (!w || !h) return;
+    const ratio = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w*ratio) || canvas.height !== Math.round(h*ratio)) {
+      canvas.width = Math.round(w*ratio);
+      canvas.height = Math.round(h*ratio);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const peaks = timeline.peaks || [];
+    const bars = Math.max(1, Math.floor(w/4));
+    const max = Math.max(.001, ...peaks);
+    const path = new Path2D();
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < bars; i++) {
+      const x = (i+.5)*w/bars;
+      const start = Math.floor(i*peaks.length/bars);
+      const end = Math.ceil((i+1)*peaks.length/bars);
+      const v = peaks.length ? Math.sqrt(Math.max(0,...peaks.slice(start,end))/max) : 0;
+      const half = Math.max(.2,v*(h-5)/2);
+      path.moveTo(x,h/2-half);
+      path.lineTo(x,h/2+half);
+    }
+    // Reuse the waveform geometry while the playhead moves.
+    const css = getComputedStyle(timeline);
+    const accent = css.getPropertyValue('--accent');
+    const base = css.color;
+    const slider = timeline.querySelector('input');
+    timeline.paint = () => {
+      ctx.clearRect(0,0,w,h);
+      ctx.strokeStyle = base;
+      ctx.stroke(path);
+      const maxVal = Number(slider.max) || 0;
+      if (!slider.valueAsNumber || maxVal <= 0) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w * Math.min(1, slider.valueAsNumber / maxVal), h);
+      ctx.clip();
+      ctx.strokeStyle = accent;
+      ctx.stroke(path);
+      ctx.restore();
+    };
+    timeline.paint();
+  }
+
+  return {confirmAction, onThemeChange: fn => themeListeners.push(fn), toast, startTimer, clock, durationLabel, drawTimeline};
+})();
+
+if (document.documentElement.dataset.page === 'evaluate') {
+  document.getElementById('studioPage').hidden = true;
+  document.getElementById('studioDialogs').hidden = true;
+  document.getElementById('evaluatePage').hidden = false;
+  (() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const api = '/api/evaluations';
+const kinds = {real:'Real', clone:'Caramel', 'caramel-2-female':'Female', 'caramel-2-male':'Male'};
+const groups = Object.keys(kinds);
+const questions = ['How closely does the voice resemble the reference speaker?',
+  'How natural does the speech sound?', 'How closely do rhythm, accent and delivery match the reference?'];
+const el = (tag, text, className) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+const mean = values => values.reduce((a,b) => a + b, 0) / values.length;
+const percent = (errors, words) => (100 * errors / words).toFixed(1) + '%';
+const date = item => new Date(item.created * 1000).toLocaleString();
+const label = row => kinds[row.kind] + (['clone'].includes(row.kind) ? ' · ' + row.seed : '');
+
+function error(e) {
+  $('error').textContent = e.message;
+  shared.toast(e.message, true);
+}
+let evalResize, evalVisible;
+const peakCache = new Map();
+let audioCtx = null;
+async function loadEvalPeaks(url) {
+  if (peakCache.has(url)) return peakCache.get(url);
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  const buf = await res.arrayBuffer();
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  const decoded = await audioCtx.decodeAudioData(buf);
+  const data = decoded.getChannelData(0);
+  const bars = 256;
+  const step = Math.max(1, Math.floor(data.length / bars));
+  const peaks = [];
+  for (let i = 0; i < data.length; i += step) {
+    let max = 0;
+    const end = Math.min(data.length, i + step);
+    for (let j = i; j < end; j++) {
+      const v = Math.abs(data[j]);
+      if (v > max) max = v;
+    }
+    peaks.push(max);
+  }
+  peakCache.set(url, peaks);
+  return peaks;
+}
+evalResize = new ResizeObserver(entries => entries.forEach(e => shared.drawTimeline(e.target)));
+evalVisible = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    evalVisible.unobserve(target);
+    loadEvalPeaks(target.dataset.url).then(peaks => {
+      target.peaks = peaks;
+      shared.drawTimeline(target);
+    }).catch(() => {});
+  }
+}, {rootMargin: '160px'});
+shared.onThemeChange(() => document.querySelectorAll('#evaluatePage .timeline').forEach(shared.drawTimeline));
+
+function show(id) {
+  document.querySelectorAll('audio').forEach(a => a.pause());
+  for (const name of ['home','report','listen']) $(name).hidden = name !== id;
+  $('error').textContent = '';
+  window.scrollTo(0,0);
+}
+async function request(url, body) {
+  const res = await fetch(url, body ? {method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body)} : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Unable to complete the request.');
+  return data;
+}
+function button(name, action) {
+  const b = el('button', name);
+  b.type = 'button';
+  b.onclick = async () => {
+    b.disabled = true;
+    try { await action(); } catch (e) { error(e); } finally { b.disabled = false; }
+  };
+  return b;
+}
+function table(parent, heads) {
+  const wrap = el('div', undefined, 'scroll');
+  const grid = el('table');
+  wrap.append(grid);
+  parent.append(wrap);
+  const header = grid.createTHead().insertRow();
+  heads.forEach(text => header.append(el('th', text)));
+  const body = grid.createTBody();
+  return (values, kind) => {
+    const row = body.insertRow();
+    if (kind) row.className = kind;
+    values.forEach(value => row.insertCell().append(value));
+  };
+}
+function player(key, id, caption, transcript) {
+  const url = api + '/' + key + '/' + id;
+  const box = el('div', undefined, 'player');
+  const head = el('div', undefined, 'player-head');
+  head.append(el('strong', caption));
+  const audio = el('audio');
+  audio.preload = 'metadata';
+  audio.setAttribute('aria-label', caption);
+  audio.src = url;
+  const row = el('div', undefined, 'player-row');
+  const playBtn = el('button', undefined, 'circle play');
+  playBtn.type = 'button';
+  playBtn.setAttribute('aria-label', 'Play ' + caption);
+  playBtn.setAttribute('aria-pressed', 'false');
+  playBtn.innerHTML = '<svg aria-hidden="true"><use href="#play"/></svg>';
+  const timeline = el('div', undefined, 'timeline');
+  timeline.dataset.url = url;
+  const canvas = document.createElement('canvas');
+  canvas.height = 38;
+  canvas.setAttribute('aria-hidden', 'true');
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '0';
+  slider.step = '0.01';
+  slider.value = '0';
+  slider.setAttribute('aria-label', 'Seek ' + caption);
+  timeline.append(canvas, slider);
+  const timeEl = el('span', '0:00', 'time');
+  let pendingSeek = null;
+  let raf = null;
+
+  const paintTime = () => {
+    const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
+    if (dur > 0) slider.max = String(dur);
+    slider.value = String(audio.currentTime || 0);
+    timeEl.textContent = (!audio.paused || audio.currentTime > 0)
+      ? shared.clock(audio.currentTime)
+      : (dur > 0 ? shared.durationLabel(dur) : '0:00');
+    timeline.paint?.();
+    if (!audio.paused) raf = requestAnimationFrame(paintTime);
+  };
+  const syncState = () => {
+    cancelAnimationFrame(raf);
+    const playing = !audio.paused;
+    playBtn.setAttribute('aria-pressed', String(playing));
+    playBtn.setAttribute('aria-label', (playing ? 'Pause ' : 'Play ') + caption);
+    playBtn.querySelector('use').setAttribute('href', playing ? '#pause' : '#play');
+    paintTime();
+  };
+  const toggle = () => {
+    if (audio.paused) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  };
+  playBtn.onclick = toggle;
+  slider.oninput = () => {
+    const target = Number(slider.value);
+    if (audio.readyState >= 1) {
+      pendingSeek = null;
+      audio.currentTime = target;
+    } else {
+      pendingSeek = target;
+    }
+    timeEl.textContent = shared.clock(target);
+    timeline.paint?.();
+  };
+  audio.onloadedmetadata = () => {
+    if (Number.isFinite(audio.duration)) slider.max = String(audio.duration);
+    if (pendingSeek !== null) {
+      audio.currentTime = Math.min(pendingSeek, audio.duration || pendingSeek);
+      pendingSeek = null;
+    }
+    paintTime();
+  };
+  audio.onplay = () => {
+    document.querySelectorAll('audio').forEach(a => { if (a !== audio) a.pause(); });
+    syncState();
+  };
+  audio.onpause = audio.onseeked = syncState;
+  audio.onended = () => {
+    audio.pause();
+    audio.currentTime = 0;
+    syncState();
+  };
+  row.append(playBtn, timeline, timeEl);
+  box.append(head, row, audio);
+  if (transcript !== undefined) box.append(el('p', transcript || 'No words recognized'));
+  box.toggle = toggle;
+  evalResize.observe(timeline);
+  evalVisible.observe(timeline);
+  return box;
+}
+
+function refreshLines() {
+  const fields = [...$('lines').children];
+  fields.forEach((f,i) => {
+    f.querySelector('strong').textContent = 'Sentence ' + (i+1);
+    f.querySelector('button').hidden = fields.length === 1;
+  });
+  $('add').disabled = fields.length >= 6;
+}
+function addLine() {
+  const field = $('line').content.firstElementChild.cloneNode(true);
+  field.querySelector('button').onclick = () => {field.remove(); refreshLines();};
+  $('lines').append(field);
+  refreshLines();
+}
+$('add').onclick = addLine;
+addLine();
+function read(input) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(new Error('Cannot read the selected recording.'));
+    reader.readAsDataURL(input.files[0]);
+  });
+}
+$('experiment').onsubmit = async event => {
+  event.preventDefault();
+  const files = [...document.querySelectorAll('input[type=file]')];
+  if (files.reduce((n,f) => n + f.files[0].size, 0) > 45*1024*1024) {
+    return error(new Error('Please keep all recordings together under 45 MB.'));
+  }
+  $('error').textContent = '';
+  $('setup').hidden = $('archive').hidden = true;
+  $('pending').hidden = false;
+  $('start').disabled = true;
+  $('phase').textContent = 'Preparing recordings';
+  $('elapsedEval').textContent = 'Elapsed 0.0 s';
+  const stopElapsed = shared.startTimer(t => { $('elapsedEval').textContent = 'Elapsed ' + t; });
+  const timer = setInterval(async () => {
+    try {
+      const {progress} = await request(api + '/progress');
+      if (progress) $('phase').textContent = progress;
+    } catch {}
+  }, 1200);
+  try {
+    const lines = [];
+    for (const field of $('lines').children) {
+      lines.push({text:field.querySelector('textarea').value, style:field.querySelector('select').value,
+                  audio:await read(field.querySelector('input'))});
+    }
+    await request(api, {name:$('name').value, reference:await read($('reference')),
+      transcript:$('referenceTranscript').value.trim(),
+      match:$('match').value === 'on', seeds:Number($('seeds').value), lines});
+    await home();
+    $('setup').open = false;
+    $('phase').textContent = 'Saved';
+    $('runs').prepend(el('p','Evaluation saved. Choose Blind test for unlabeled playback or Report for a detailed comparison.', 'eyebrow'));
+  } catch (e) { error(e); }
+  finally {
+    clearInterval(timer);
+    stopElapsed();
+    $('pending').hidden = true;
+    $('setup').hidden = $('archive').hidden = false;
+    $('start').disabled = false;
+  }
+};
+
+async function home() {
+  const data = await request(api);
+  $('experiment').hidden = !data.ready;
+  $('missing').hidden = data.ready;
+  $('runs').replaceChildren();
+  if (!data.items.length) {
+    $('runs').append(el('p','Your first completed run will appear here.'));
+  } else {
+    const list = el('div', undefined, 'panel');
+    $('runs').append(list);
+    const add = table(list, ['Run',...Object.values(kinds),'Listeners','Actions']);
+    for (const item of data.items) {
+      const name = el('div');
+      name.append(el('strong', item.name), el('small',date(item) + ' · ' + item.seconds + ' s ref'));
+      const actions = el('div', undefined, 'buttons');
+      actions.append(button('Blind test', () => listen(item.id)), button('Report', () => report(item.id)),
+        button('Delete', async () => {
+          if (!await shared.confirmAction('Delete evaluation?', 'This run, its recordings and listener ratings will be permanently deleted.', 'Delete')) return;
+          await request('/api/delete-evaluation', {id:item.id});
+          await home();
+        }));
+      add([name, ...groups.map(k => item.means[k]?.toFixed(3) ?? '—'), item.listeners, actions]);
+    }
+  }
+  show('home');
+}
+
+async function report(key) {
+  const data = await request(api + '/' + key);
+  const target = $('report');
+  const [ref, ...rows] = data.rows;
+  const head = el('div', undefined, 'bar');
+  head.append(button('← All evaluations', home), button('Start blind test', () => listen(key)));
+  target.replaceChildren(head);
+  const overview = el('section', undefined, 'panel');
+  target.append(overview);
+  const mode = data.settings?.match ? 'Voice match · 4 takes per clone · '
+    : 'Caramel best of 4 · ';
+  overview.append(el('h2',data.name), el('p',date(data) + ' · ' + mode +
+    data.listeners.length + (data.listeners.length === 1 ? ' listening session' : ' listening sessions')), player(key, ref.id,'Cloning reference · ' + ref.seconds + ' s'));
+  const add = table(overview, ['Source','Clips','Mean similarity','Range','Word error','Identity /5','Naturalness /5','Delivery /5']);
+  for (const k of groups) {
+    const items = rows.filter(r => r.kind === k);
+    if (!items.length) continue;
+    const sim = items.map(r => r.similarity);
+    const ratings = data.listeners.flatMap(listener => items.map(r => listener[r.id]));
+    const sum = field => items.reduce((s,r) => s+r[field],0);
+    add([kinds[k], items.length, mean(sim).toFixed(3),
+      Math.min(...sim).toFixed(3) + ' – ' + Math.max(...sim).toFixed(3), percent(sum('errors'),sum('words')),
+      ...questions.map((_,i) => ratings.length ? mean(ratings.map(a => a[i])).toFixed(2) : '—')], k);
+  }
+  overview.append(el('p','ECAPA compares each clip with the reference on a scale from −1 to 1. Use the real recordings as your baseline. Similarity is not a percentage. A wide clone range suggests variation between lines or seeds.'));
+  overview.append(el('p','Word error compares Whisper’s transcript with the script. It can exceed 100% if extra words are detected. Check the real transcript for recognition mistakes first.'));
+  for (const real of rows.filter(r => r.kind === 'real')) {
+    const section = el('section',undefined,'panel');
+    const items = rows.filter(r => r.line === real.line);
+    section.append(el('p','Sentence ' + real.line + ' · ' + real.style,'eyebrow'),el('h3',real.text));
+    section.append(el('p','“To ref” compares voices with the cloning reference. “To real” compares each generated clip with the separate recording of this same sentence.'));
+    const row = table(section,['Source','To ref','To real','Median Hz','Pitch P10–90','Words/min','Pauses','Quiet time','Word error']);
+    const players = el('div',undefined,'players');
+    for (const r of items) {
+      const [low,mid,high] = r.pitch;
+      row([label(r),r.similarity.toFixed(3),r.matched?.toFixed(3) ?? '—',mid ?? '—',mid ? low + '–' + high : '—',r.wpm,r.pauses,
+           r.quiet.toFixed(2) + ' s',percent(r.errors,r.words)], r.kind);
+      players.append(player(key,r.id,label(r),r.transcript));
+    }
+    section.append(el('p','Pitch shows the middle 80% of voiced measurements. Pace uses the scripted word count. Pauses are quiet gaps of at least 0.2 s. Each player shows the recognized words.'),players);
+    target.append(section);
+  }
+  show('report');
+}
+
+$('exit').onclick = async () => {
+  if (await shared.confirmAction('End session?', 'Leave this blind listening test without saving your ratings?', 'End session')) {
+    home().catch(error);
+  }
+};
+async function listen(key) {
+  const {reference,clips} = await request(api + '/' + key + '/blind');
+  const ratings = {};
+  let index = 0;
+  let refPlayer, clipPlayer;
+  $('report').replaceChildren();
+  refPlayer = player(key, reference, 'Reference speaker');
+  $('anchor').replaceChildren(refPlayer);
+  function advance() {
+    const clip = clips[index];
+    $('counter').textContent = 'Clip ' + (index + 1) + ' of ' + clips.length;
+    $('listenBar').style.width = ((index + 1) / clips.length * 100).toFixed(1) + '%';
+    $('script').textContent = clip.text;
+    clipPlayer = player(key, clip.id, 'Test clip');
+    $('candidate').replaceChildren(clipPlayer);
+    $('questions').replaceChildren();
+    questions.forEach((q,i) => {
+      const field = el('fieldset');
+      field.append(el('legend',q));
+      for (let n=1; n<=5; n++) {
+        const opt = el('label',n);
+        const radio = el('input');
+        Object.assign(radio, {type:'radio', name:'score'+i, required:true, value:n});
+        opt.append(radio);
+        field.append(opt);
+      }
+      $('questions').append(field);
+    });
+    $('next').textContent = index === clips.length - 1 ? 'Save ratings' : 'Next clip';
+    show('listen');
+  }
+  const onKey = event => {
+    if ($('listen').hidden || document.querySelector('dialog[open]')) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && document.activeElement.type !== 'radio')) return;
+    if (event.code === 'Space' && tag !== 'BUTTON' && tag !== 'A') {
+      event.preventDefault();
+      clipPlayer?.toggle();
+    } else if (event.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      refPlayer?.toggle();
+    } else if (/^[1-5]$/.test(event.key)) {
+      const target = questions.findIndex((_, i) => !document.querySelector(`input[name="score${i}"]:checked`));
+      if (target >= 0) {
+        const radio = document.querySelector(`input[name="score${target}"][value="${event.key}"]`);
+        if (radio) {
+          radio.checked = true;
+          if (questions.every((_, i) => document.querySelector(`input[name="score${i}"]:checked`))) {
+            $('next').focus();
+          }
+        }
+      }
+    }
+  };
+  document.addEventListener('keydown', onKey);
+  const cleanup = () => document.removeEventListener('keydown', onKey);
+  const origExit = $('exit').onclick;
+  $('exit').onclick = async () => {
+    if (await shared.confirmAction('End session?', 'Leave this blind listening test without saving your ratings?', 'End session')) {
+      cleanup();
+      $('exit').onclick = origExit;
+      home().catch(error);
+    }
+  };
+  $('score').onsubmit = async event => {
+    event.preventDefault();
+    const values = new FormData(event.target);
+    ratings[clips[index].id] = questions.map((_,i) => Number(values.get('score'+i)));
+    if (index + 1 < clips.length) { index++; advance(); return; }
+    $('next').disabled = true;
+    try {
+      await request('/api/rate',{id:key, ratings});
+      cleanup();
+      $('exit').onclick = origExit;
+      $('score').onsubmit = null;
+      await home();
+      $('runs').prepend(el('p','Ratings saved. Start a new blind test for the next listener.', 'eyebrow'));
+    } catch(e) { error(e); }
+    finally { $('next').disabled = false; }
+  };
+  advance();
+}
+home().catch(error);
+  })();
+} else {
+  document.getElementById('evaluatePage').hidden = true;
+  document.getElementById('studioPage').hidden = false;
+  document.getElementById('studioDialogs').hidden = false;
+  (() => {
+const SAMPLES = {
+  surprise: { style: 'normal', text: document.getElementById('text').defaultValue },
+  checkin: { style: 'normal', text: "Hey, have you got a minute? I was, um, just about to put the kettle on, and I missed hearing your voice." },
+  goodnews: { style: 'excited', text: "Wait, hold on... you got the apartment? The one with the little balcony? Oh, I'm so happy for you!" },
+  honest: { style: 'normal', text: "Do I miss you? <p:500> Yeah... I... I do. Especially on Sundays. Do you ever reach for your phone without thinking?" },
+  thinking: { style: 'thinking', text: "Okay, look, um... <p:500> let me think about that for a second. I... I think you should take the offer, honestly." },
+  serious: { style: 'serious', text: "Listen to me. <p:500> Don't rush this decision. Take tonight to sleep on it, and call me in the morning." },
+  shout: { style: 'shout', text: "Hey! Over here! <p:200> Stay right there, I'm crossing the street!" },
+};
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const BUILTIN_VOICES = {__proto__: null, 'caramel-2-female': 'Female', 'caramel-2-male': 'Male'};
+let voices = Object.keys(BUILTIN_VOICES);
+let promptedVoices = new Set();
+let referenceWpm = {};
+let matchReady = false;
+let matchVoices = new Set();
+let voiceOrder = [...voices];
+let selectedVoice = voices[0];
+const voiceLabel = name => BUILTIN_VOICES[name] || name;
+const svgEl = (tag, className) => {
+  const el = document.createElementNS(SVG_NS, tag);
+  if (className) el.setAttribute('class', className);
+  return el;
+};
+const iconUse = (parent, name) => {
+  const use = svgEl('use');
+  use.setAttribute('href', '#' + name);
+  parent.append(use);
+};
+
+const $ = id => document.getElementById(id);
+const form = $('form');
+const editor = $('text');
+const statusEl = $('status');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
+
+// Each strand follows a different phase between two curves, crossing at the waist.
+function drawVoice(svg, cool) {
+  const colors = cool ? ['#198aff', '#4433f6', '#27dcff'] : ['#ff8a00', '#ff3049', '#ffbf35'];
+  const bands = cool ? [
+    [74, -52, 40, 50, 108, 72, -52, 104, 109],
+    [83, 33, 7, -56, 112, 65, 48, 88, 83],
+    [64, -5, 51, 10, 96, 99, -24, 33, 70]
+  ] : [
+    [76, 51, -13, -60, 114, 64, 60, 91, 92],
+    [84, -52, 25, 54, 103, 105, -62, 50, 84],
+    [72, 0, -45, -8, 111, 84, 44, 42, 87]
+  ];
+  const id = cool ? 'blue' : 'amber';
+  let markup = '<defs>';
+  for (let i = 0; i < 3; i++) {
+    markup += `<linearGradient id="${id}${i}"><stop stop-color="${colors[i]}"/><stop offset=".54" stop-color="${colors[(i+1)%3]}"/><stop offset="1" stop-color="${colors[i]}"/></linearGradient>`;
+  }
+  markup += '</defs>';
+  bands.forEach((band, i) => {
+    markup += `<g stroke="url(#${id}${i})" stroke-width=".85" opacity="${i === 2 ? .55 : .9}">`;
+    for (let j = 0; j < 44; j++) {
+      const t = j/43;
+      const [start, c1, c2, c3, end, y, d1, d2, finish] = band;
+      const left = start + (end-start)*t;
+      const right = finish + (y-finish)*t;
+      const mid = 81 + (t-.5)*c2 + 6*Math.sin(3.14*t);
+      markup += `<path opacity="${.8-.54*t}" d="M-5 ${left} C38 ${left+c1*(1-t)+t*d1} 52 ${mid-17} 90 ${mid} S140 ${right+c3*(1-t)+t*d2} 186 ${right}"/>`;
+    }
+    markup += '</g>';
+  });
+  svg.innerHTML = markup;
+}
+for (const label of ['Normal','Thinking','Happy','Excited','Serious','Shout']) {
+  const name = label.toLowerCase();
+  $('tones').insertAdjacentHTML('beforeend', `<label><input type="radio" name="style" value="${name}" ${name === 'normal' ? 'checked' : ''}>${icon(name)}${label}</label>`);
+}
+
+shared.onThemeChange(() => document.querySelectorAll('.timeline').forEach(drawTimeline));
+
+function appear(el, origin) {
+  if (reducedMotion.matches) return;
+  el.style.transformOrigin = origin;
+  el.animate([{opacity:0, transform:'scale(.965)', filter:'blur(3px)'},
+              {opacity:1, transform:'scale(1)', filter:'blur(0)'}],
+             {duration:190, easing:'cubic-bezier(.2,.85,.25,1)'});
+}
+function updateEditor() {
+  const n = Array.from(editor.value).length;
+  $('count').textContent = `${n} character${n === 1 ? '' : 's'}`;
+  const disabled = form.hasAttribute('aria-busy') || !editor.value.trim();
+  $('submitBtn').disabled = $('draftBtn').disabled = disabled;
+}
+editor.oninput = updateEditor;
+updateEditor();
+
+function makeMenu(id, choices, onSelect) {
+  const menu = $(id);
+  const trigger = menu.previousElementSibling;
+  choices.forEach(([label, value]) => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.textContent = label;
+    item.onclick = () => {
+      menu.hidePopover();
+      onSelect(value);
+      editor.focus({preventScroll:true});
+      updateEditor();
+      scheduleDraftSave();
+    };
+    menu.append(item);
+  });
+  function position() {
+    const rect = trigger.getBoundingClientRect();
+    const left = Math.max(8, Math.min(rect.left, innerWidth - menu.offsetWidth - 8));
+    const up = rect.bottom + menu.offsetHeight + 10 > innerHeight && rect.top > menu.offsetHeight;
+    menu.style.left = left + 'px';
+    menu.style.top = (up ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
+    return up ? 'bottom left' : 'top left';
+  }
+  menu.addEventListener('toggle', event => {
+    const open = event.newState === 'open';
+    for (const name of ['resize', 'scroll']) {
+      if (open) window.addEventListener(name, position);
+      else window.removeEventListener(name, position);
+    }
+    if (open) appear(menu, position());
+  });
+  menu.onkeydown = event => {
+    if (!['ArrowUp','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const i = Array.from(menu.children).indexOf(document.activeElement);
+    const n = menu.children.length;
+    menu.children[(i + (event.key === 'ArrowUp' ? -1 : 1) + n) % n].focus();
+  };
+}
+makeMenu('examplesMenu', [['Surprise','surprise'],['Check-in','checkin'],['Good news','goodnews'],['Honest','honest'],
+  ['Thinking','thinking'],['Serious','serious'],['Shout','shout']], key => {
+  const sample = SAMPLES[key];
+  editor.value = sample.text;
+  form.elements.style.value = sample.style;
+});
+function insert(token) {
+  const pos = editor.selectionEnd;
+  const before = editor.value.slice(0, pos);
+  const after = editor.value.slice(pos);
+  const l = token !== '...' && before && !/\s$/.test(before) ? ' ' : '';
+  const r = after && !/^\s/.test(after) ? ' ' : '';
+  editor.setRangeText(l + token + r, pos, pos, 'end');
+}
+makeMenu('pauseMenu', [200,500,900].map(ms => [ms+' ms', `<p:${ms}>`]), insert);
+makeMenu('hesitationMenu', ['um,','uh,','...','I... I','a... a','wait...'].map(s => [s,s]), insert);
+
+function renderFilters() {
+  const filter = $('filter');
+  const previous = filter.value;
+  filter.replaceChildren(new Option('All voices', ''));
+  for (const name of voices) filter.append(new Option(voiceLabel(name), name));
+  filter.value = voices.includes(previous) ? previous : '';
+  $('filterLabel').textContent = filter.selectedOptions[0].text;
+}
+function updatePace() {
+  const rate = referenceWpm[form.elements.voice.value];
+  const reference = Number.isFinite(rate) ? rate : null;
+  const single = !$('matchVoice').checked && $('best_of').value === '1';
+  $('pace').disabled = single;
+  const pace = $('pace').value;
+  const target = {natural:reference || 175, relaxed:145, brisk:210}[pace];
+  const source = pace === 'natural' && reference ? ' from the reference' : '';
+  $('paceHelp').textContent = single ? 'Choose two or four takes to compare speaking pace.'
+    : pace === 'original' ? 'Use the original take selection without a pace preference.'
+    : `Prefers about ${target} words per minute${source}. Needs five or more words and multiple takes. Fast draft skips this.`;
+}
+$('pace').onchange = updatePace;
+function updateVoiceControls() {
+  const voice = form.elements.voice.value;
+  $('matchPanel').hidden = !matchReady || !matchVoices.has(voice);
+  if ($('matchPanel').hidden) $('matchVoice').checked = false;
+  $('deleteVoice').hidden = !!BUILTIN_VOICES[voice];
+  $('transcriptHint').hidden = !promptedVoices.has(voice);
+  $('transcriptHint').textContent = 'Normal tone uses the transcribed clip. Other tones use the reference audio.';
+  $('best_of').closest('.setting').hidden = $('matchVoice').checked;
+  updatePace();
+}
+$('matchVoice').onchange = updateVoiceControls;
+$('voices').onchange = updateVoiceControls;
+function setCatalog(data, select) {
+  referenceWpm = data.reference_wpm || {};
+  promptedVoices = new Set(data.prompted || []);
+  matchReady = !!data.match_ready;
+  matchVoices = new Set(data.match_voices || []);
+  voices = data.voices;
+  renderVoices(select);
+}
+function renderVoices(select) {
+  const chosen = form.querySelector('input[name="voice"]:checked')?.value || selectedVoice;
+  selectedVoice = voices.includes(select) ? select
+    : voices.includes(chosen) ? chosen : voices[0];
+  const container = $('voices');
+  container.replaceChildren();
+  for (const name of voices) {
+    const label = document.createElement('label');
+    label.className = 'voice' + (!BUILTIN_VOICES[name] ? ' clone'
+      : name === 'caramel-2-male' ? ' male' : '');
+    if (!BUILTIN_VOICES[name]) {
+      let hash = 0;
+      for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+      label.dataset.tint = String(hash % 4);
+    }
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'voice';
+    input.value = name;
+    input.checked = name === selectedVoice;
+    const text = document.createElement('span');
+    text.textContent = voiceLabel(name) + (promptedVoices.has(name) ? " · Transcribed" : "");
+    const tick = svgEl('svg', 'tick');
+    iconUse(tick, 'check');
+    label.append(input, text, tick);
+    if (BUILTIN_VOICES[name]) {
+      const art = svgEl('svg', 'art');
+      art.setAttribute('aria-hidden', 'true');
+      art.setAttribute('viewBox', '0 0 180 108');
+      art.setAttribute('preserveAspectRatio', 'none');
+      label.append(art);
+    }
+    container.append(label);
+  }
+  container.querySelectorAll('.voice .art').forEach((svg, i) => drawVoice(svg, i === 1));
+  voiceOrder = [...voices].sort((a, b) => b.length - a.length);
+  renderFilters();
+  updateVoiceControls();
+}
+async function loadVoices(select) {
+  setCatalog(await request('/api/voices'), select);
+}
+function confirmDeletion(title, message) {
+  return shared.confirmAction(title, message, 'Delete');
+}
+$('deleteVoice').onclick = async () => {
+  const name = form.elements.voice.value;
+  if (!name || BUILTIN_VOICES[name] || !await confirmDeletion('Delete voice?', `“${name}” will be permanently removed. Existing recordings will remain.`)) return;
+  $('deleteVoice').disabled = true;
+  try {
+    const data = await request('/api/delete-voice', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({name})});
+    setCatalog(data);
+    await loadList();
+    report('Voice deleted.');
+  } catch (error) { report(error.message, true); }
+  finally { $('deleteVoice').disabled = false; }
+};
+function voiceFromName(name) {
+  return voiceOrder.find(voice => name.startsWith(voice + '_')) || '';
+}
+
+const dialog = $('settings');
+dialog.addEventListener('close', updatePace);
+const settings = ['seed','schedule','steps','best_of'];
+let saved;
+$('advanced').onclick = () => {
+  saved = settings.map(key => $(key).value);
+  dialog.showModal();
+  appear(dialog, 'center');
+};
+function cancelSettings() {
+  settings.forEach((key, i) => $(key).value = saved[i]);
+  dialog.close();
+}
+dialog.oncancel = cancelSettings;
+$('closeSettings').onclick = cancelSettings;
+dialog.onclick = event => {
+  if (event.target !== dialog) return;
+  const r = dialog.getBoundingClientRect();
+  if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) cancelSettings();
+};
+$('random').onclick = () => $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
+$('reset').onclick = () => {
+  $('seed').value = $('seed').defaultValue;
+  for (const key of settings.slice(1)) $(key).selectedIndex = 0;
+};
+$('done').onclick = () => { if ($('seed').reportValidity()) dialog.close(); };
+$('seed').onkeydown = e => { if (e.key === 'Enter') $('done').click(); };
+
+const cloneDialog = $('cloneDialog');
+const cloneFields = ['cloneName', 'clonePath', 'cloneSeconds', 'transcript'];
+let cloneSelectedFile = null;
+function setCloneFile(file) {
+  if (!file) {
+    cloneSelectedFile = null;
+    $('cloneFile').value = '';
+    $('cloneFileInfo').hidden = true;
+    $('cloneDropPrompt').hidden = false;
+    return;
+  }
+  if (!/\.(wav|flac)$/i.test(file.name)) {
+    $('cloneError').textContent = 'Choose a WAV or FLAC recording.';
+    return;
+  }
+  if (file.size > 45 * 1024 * 1024) {
+    $('cloneError').textContent = 'Please choose a recording under 45 MB.';
+    return;
+  }
+  cloneSelectedFile = file;
+  $('cloneError').textContent = '';
+  const mb = (file.size / (1024 * 1024)).toFixed(file.size < 1024 * 1024 ? 2 : 1);
+  $('cloneFileName').textContent = `${file.name} (${mb} MB)`;
+  $('cloneDropPrompt').hidden = true;
+  $('cloneFileInfo').hidden = false;
+  if (!$('cloneName').value.trim()) {
+    const stem = file.name.replace(/\.(wav|flac)$/i, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+|-+$/g, '').slice(0, 48);
+    if (stem) $('cloneName').value = stem;
+  }
+}
+$('cloneFile').onchange = () => setCloneFile($('cloneFile').files[0] || null);
+$('cloneClear').onclick = event => { event.stopPropagation(); setCloneFile(null); };
+for (const ev of ['dragenter', 'dragover']) {
+  $('cloneDrop').addEventListener(ev, event => { event.preventDefault(); $('cloneDrop').classList.add('drag'); });
+}
+for (const ev of ['dragleave', 'drop']) {
+  $('cloneDrop').addEventListener(ev, event => {
+    event.preventDefault();
+    $('cloneDrop').classList.remove('drag');
+    if (ev === 'drop' && event.dataTransfer?.files?.[0]) setCloneFile(event.dataTransfer.files[0]);
+  });
+}
+function readFileBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(new Error('Could not read the selected recording.'));
+    reader.readAsDataURL(file);
+  });
+}
+function updateCloneFields() {
+  const prompted = !!$('transcript').value.trim();
+  $('durationField').hidden = prompted;
+  $('cloneSeconds').disabled = prompted;
+  $('cloneSeconds').required = !prompted;
+  $('enrollField').hidden = !matchReady;
+}
+$('transcript').oninput = updateCloneFields;
+let cloneSaved;
+function cancelClone(event) {
+  if (cloneDialog.hasAttribute('aria-busy')) {
+    event?.preventDefault();
+    return;
+  }
+  cloneFields.forEach((id, i) => $(id).value = cloneSaved[i]);
+  setCloneFile(null);
+  cloneDialog.close();
+}
+$('cloneOpen').onclick = () => {
+  $('enrollMatch').checked = false;
+  cloneSaved = cloneFields.map(id => $(id).value);
+  setCloneFile(null);
+  $('clonePathWrap').open = false;
+  $('cloneError').textContent = '';
+  updateCloneFields();
+  cloneDialog.showModal();
+  appear(cloneDialog, 'center');
+  $('cloneName').focus({preventScroll:true});
+};
+$('cloneClose').onclick = cancelClone;
+$('cloneCancel').onclick = cancelClone;
+cloneDialog.oncancel = cancelClone;
+cloneDialog.onclick = event => {
+  if (event.target !== cloneDialog) return;
+  const r = cloneDialog.getBoundingClientRect();
+  if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) cancelClone();
+};
+$('cloneForm').onsubmit = async event => {
+  event.preventDefault();
+  if (cloneDialog.hasAttribute('aria-busy')) return;
+  const name = $('cloneName').value.trim();
+  const path = $('clonePath').value.trim();
+  const seconds = $('cloneSeconds').valueAsNumber;
+  const transcript = $('transcript').value.trim();
+  if (!name || (!cloneSelectedFile && !path) || (!transcript && !Number.isFinite(seconds))) {
+    $('cloneError').textContent = 'Enter a voice name and drop a WAV/FLAC recording (or provide a path on this Mac).';
+    return;
+  }
+  const button = $('cloneSubmit');
+  const label = button.textContent;
+  cloneDialog.setAttribute('aria-busy', 'true');
+  const controls = [...$('cloneForm').elements, $('cloneClose')];
+  controls.forEach(control => control.disabled = true);
+  button.textContent = 'Cloning…';
+  $('cloneError').textContent = '';
+  const stopTimer = shared.startTimer(t => {
+    button.textContent = `Cloning… ${t}`;
+    report(`Cloning voice… · ${t}`, false, false);
+  });
+  report('Cloning voice…');
+  try {
+    const payload = {name, transcript, max_seconds:transcript ? 30 : seconds, enable_match:$('enrollMatch').checked};
+    if (cloneSelectedFile) {
+      payload.audio = await readFileBase64(cloneSelectedFile);
+      payload.filename = cloneSelectedFile.name;
+    } else {
+      payload.path = path;
+    }
+    const data = await request('/api/clone', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)});
+    stopTimer();
+    cloneDialog.close();
+    $('cloneForm').reset();
+    setCloneFile(null);
+    setCatalog(data, name);
+    report(`Voice ${name} is ready and selected.`);
+  } catch (error) {
+    stopTimer();
+    report('');
+    $('cloneError').textContent = error.message;
+  } finally {
+    stopTimer();
+    cloneDialog.removeAttribute('aria-busy');
+    controls.forEach(control => control.disabled = false);
+    updateCloneFields();
+    button.textContent = label;
+  }
+};
+
+function report(message, error = false, allowToast = true) {
+  statusEl.classList.toggle('error', error);
+  statusEl.textContent = message;
+  if (!message || !allowToast) return;
+  const r = statusEl.getBoundingClientRect();
+  const offscreen = r.bottom < 0 || r.top > innerHeight;
+  if (error || offscreen) shared.toast(message, error);
+}
+async function request(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || 'Unable to load the recording.');
+  }
+  return response.json();
+}
+
+const audio = new Audio();
+let current;
+let pendingSeek = null;
+let recordings = [];
+let loading = 0;
+const clock = shared.clock;
+const durationLabel = shared.durationLabel;
+const drawTimeline = shared.drawTimeline;
+const resize = new ResizeObserver(entries => entries.forEach(e => drawTimeline(e.target)));
+const visible = new IntersectionObserver(entries => {
+  for (const {target,isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    visible.unobserve(target);
+    request('/api/peaks/'+encodeURIComponent(target.dataset.name)).then(peaks => {
+      target.peaks = peaks;
+      drawTimeline(target);
+    }).catch(() => { /* Playback still works if the preview is unavailable. */ });
+  }
+}, {rootMargin:'140px'});
+
+let playbackFrame;
+function updatePosition() {
+  if (!current) return;
+  current.slider.value = audio.currentTime;
+  current.time.textContent = !audio.paused || audio.currentTime ? clock(audio.currentTime) : durationLabel(current.duration);
+  current.timeline.paint?.();
+  if (!audio.paused && !reducedMotion.matches) playbackFrame = requestAnimationFrame(updatePosition);
+}
+function updatePlayback() {
+  cancelAnimationFrame(playbackFrame);
+  if (!current) return;
+  const playing = !audio.paused;
+  current.play.setAttribute('aria-pressed', playing);
+  current.play.setAttribute('aria-label', (playing ? 'Pause ' : 'Play ') + current.name);
+  current.play.querySelector('use').setAttribute('href', playing ? '#pause' : '#play');
+  updatePosition();
+}
+function stopPlayback() {
+  audio.pause();
+  pendingSeek = null;
+  if (current) {
+    audio.currentTime = 0;
+    updatePlayback();
+    current = null;
+  }
+}
+function selectRecording(row) {
+  if (current === row) return;
+  stopPlayback();
+  current = row;
+  audio.src = row.url;
+}
+async function play(row) {
+  selectRecording(row);
+  try { await audio.play(); }
+  catch (error) {
+    if (current === row && error.name !== 'AbortError') {
+      pendingSeek = null;
+      report(error.name === 'NotAllowedError' ? 'Saved. Press play to listen.' : 'Could not play this recording.',true);
+    }
+  }
+}
+audio.onloadedmetadata = () => {
+  if (pendingSeek !== null && current) {
+    audio.currentTime = Math.min(pendingSeek, Number.isFinite(audio.duration) ? audio.duration : pendingSeek);
+    pendingSeek = null;
+  }
+};
+audio.onplay = audio.onpause = audio.onseeked = updatePlayback;
+audio.ontimeupdate = () => { if (reducedMotion.matches) updatePlayback(); };
+reducedMotion.onchange = updatePlayback;
+audio.onended = stopPlayback;
+
+function createRecord(item) {
+  const el = $('record').content.firstElementChild.cloneNode(true);
+  const timeline = el.querySelector('.timeline');
+  const slider = timeline.querySelector('input');
+  const row = {name:item.name, duration:item.duration, timeline, slider, play:el.querySelector('.play'),
+               time:el.querySelector('.time'), url:'/generations/'+encodeURIComponent(item.name)};
+  const date = new Date(item.modified * 1000);
+  const today = date.toDateString() === new Date().toDateString();
+  const day = today ? 'Today' : date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  const stamp = date.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',second:'2-digit'});
+  el.querySelector('strong').textContent = item.voice
+    ? voiceLabel(item.voice) + (BUILTIN_VOICES[item.voice] ? ' voice' : '') : item.name;
+  const chips = el.querySelector('.meta-chips');
+  const meta = item.meta;
+  if (meta && typeof meta === 'object') {
+    const addChip = (text, accent = false) => {
+      const chip = document.createElement('span');
+      chip.className = 'chip' + (accent ? ' accent' : '');
+      chip.textContent = text;
+      chips.append(chip);
+    };
+    if (meta.style && meta.style !== 'normal') addChip(meta.style[0].toUpperCase() + meta.style.slice(1));
+    if (meta.fast) addChip('Draft', true);
+    else if (meta.match) addChip('Matched', true);
+    if (Number.isFinite(meta.wpm)) addChip(`${meta.wpm} wpm`);
+    if (Number.isFinite(meta.seed)) addChip(`Seed ${meta.seed}`);
+    chips.hidden = !chips.childElementCount;
+    if (meta.text) {
+      const snippet = el.querySelector('.snippet');
+      snippet.textContent = meta.text;
+      snippet.hidden = false;
+    }
+  }
+  el.querySelector('.meta').title = meta?.text ? `${meta.text}\n${item.name}` : item.name;
+  el.querySelector('time').textContent = day + ', ' + stamp;
+  el.querySelector('time').dateTime = date.toISOString();
+  const download = el.querySelector('.download');
+  download.href = row.url;
+  download.download = item.name;
+  download.title = 'Download '+item.name;
+  download.setAttribute('aria-label', download.title);
+  const remove = el.querySelector('.delete-record');
+  remove.title = 'Delete ' + item.name;
+  remove.setAttribute('aria-label', remove.title);
+  remove.onclick = async () => {
+    if (!await confirmDeletion('Delete recording?', `“${item.name}” will be permanently deleted.`)) return;
+    remove.disabled = true;
+    try {
+      if (current === row) stopPlayback();
+      await request('/api/delete-generation', {method:'POST',
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:item.name})});
+      await loadList();
+      report('Recording deleted.');
+    } catch (error) { report(error.message, true); remove.disabled = false; }
+  };
+  row.play.setAttribute('aria-label','Play '+item.name);
+  row.play.onclick = () => current === row && !audio.paused ? audio.pause() : play(row);
+  row.time.textContent = durationLabel(item.duration);
+  row.time.title = item.duration.toFixed(2)+' seconds';
+  timeline.dataset.name = item.name;
+  slider.max = item.duration;
+  slider.setAttribute('aria-label','Seek '+item.name);
+  slider.oninput = () => {
+    const target = Number(slider.value);
+    selectRecording(row);
+    if (audio.readyState >= 1) {
+      pendingSeek = null;
+      audio.currentTime = target;
+    } else {
+      pendingSeek = target;
+    }
+    row.time.textContent = clock(target);
+    timeline.paint?.();
+  };
+  el.record = row;
+  resize.observe(timeline);
+  visible.observe(timeline);
+  return el;
+}
+function renderList(autoplay) {
+  stopPlayback();
+  resize.disconnect();
+  visible.disconnect();
+  const filter = $('filter');
+  $('filterLabel').textContent = filter.selectedOptions[0].text;
+  const items = recordings.filter(it => !filter.value || it.voice === filter.value);
+  $('total').hidden = false;
+  $('total').textContent = items.length;
+  const rows = items.map(createRecord);
+  const list = $('list');
+  list.replaceChildren(...rows);
+  if (!rows.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = filter.value ? `No recordings for ${voiceLabel(filter.value)}.`
+      : 'Your generated speech will appear here.';
+    list.append(empty);
+  }
+  const newest = rows.find(row => row.record.name === autoplay);
+  if (newest) {
+    appear(newest, 'top center');
+    play(newest.record);
+  }
+}
+
+async function loadList(autoplay) {
+  const id = ++loading;
+  const data = await request('/api/list');
+  if (loading !== id) return;
+  recordings = data.items.map(it => ({...it, voice: voiceFromName(it.name)}));
+  if (autoplay) $('filter').value = '';
+  renderList(autoplay);
+}
+$('reload').onclick = async () => {
+  $('reload').disabled = true;
+  try { await loadVoices(); await loadList(); report(''); }
+  catch (error) { report(error.message,true); }
+  finally { $('reload').disabled = false; }
+};
+$('filter').onchange = () => renderList();
+editor.onkeydown = event => {
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+    if (!$('submitBtn').disabled) form.requestSubmit($('submitBtn'));
+  }
+};
+form.onsubmit = async event => {
+  event.preventDefault();
+  if (form.hasAttribute('aria-busy') || !editor.value.trim()) return;
+  stopPlayback();
+  const fast = event.submitter === $('draftBtn');
+  const separate = $('separateLines').checked;
+  const text = editor.value.trim();
+  const count = separate ? text.split(/\r?\n/).filter(line => line.trim()).length : 1;
+  const button = event.submitter || $('submitBtn');
+  const voice = form.elements.voice.value;
+  const options = {text, voice, style:form.elements.style.value, pace:$('pace').value,
+    seed:$('seed').valueAsNumber, schedule:$('schedule').value, steps:Number($('steps').value),
+    best_of:Number($('best_of').value), fast, separate, match:!fast && $('matchVoice').checked};
+  form.setAttribute('aria-busy','true');
+  updateEditor();
+  button.classList.add('working');
+  const baseMsg = options.match ? 'Generating and checking four takes per line…'
+    : count > 1 ? `Generating ${count} lines…` : fast ? 'Generating a fast draft…' : 'Generating speech…';
+  report(baseMsg);
+  const stopTimer = shared.startTimer(t => report(`${baseMsg} · ${t}`, false, false));
+  try {
+    const data = await request('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(options)});
+    stopTimer();
+    const saved = data.items ? data.items.length+' WAVs' : 'WAV';
+    const rates = (data.items || [data]).map(item => item.wpm).filter(Number.isFinite);
+    const low = Math.min(...rates), high = Math.max(...rates);
+    const pace = rates.length ? ` · ≈${low === high ? low : low + '–' + high} words/min` : '';
+    report(`${saved} saved · ${data.duration.toFixed(2)} s of audio in ${data.elapsed.toFixed(2)} s${pace}`);
+    await loadList(data.name);
+  } catch (error) { stopTimer(); report(error.message,true); }
+  finally {
+    stopTimer();
+    form.removeAttribute('aria-busy');
+    button.classList.remove('working');
+    updateEditor();
+  }
+};
+
+// Persist draft script and settings across reloads.
+const DRAFT_KEY = 'caramel-draft';
+let draftTimer = null;
+function saveDraft() {
+  try {
+    const state = {
+      text: editor.value,
+      voice: form.elements.voice?.value || selectedVoice,
+      style: form.elements.style?.value || 'normal',
+      pace: $('pace').value,
+      separate: $('separateLines').checked,
+      match: $('matchVoice').checked,
+      seed: $('seed').value,
+      schedule: $('schedule').value,
+      steps: $('steps').value,
+      best_of: $('best_of').value,
+    };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(state));
+  } catch {}
+}
+function scheduleDraftSave() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraft, 200);
+}
+function readDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+const hasOption = (select, value) => [...select.options].some(o => o.value === String(value));
+const initialDraft = readDraft();
+if (initialDraft && typeof initialDraft === 'object') {
+  if (typeof initialDraft.text === 'string') editor.value = initialDraft.text;
+  if (typeof initialDraft.style === 'string' && [...form.querySelectorAll('input[name="style"]')].some(r => r.value === initialDraft.style)) {
+    form.elements.style.value = initialDraft.style;
+  }
+  if (initialDraft.pace && hasOption($('pace'), initialDraft.pace)) $('pace').value = initialDraft.pace;
+  if (typeof initialDraft.separate === 'boolean') $('separateLines').checked = initialDraft.separate;
+  if (typeof initialDraft.match === 'boolean') $('matchVoice').checked = initialDraft.match;
+  if (initialDraft.seed !== undefined && /^\d+$/.test(String(initialDraft.seed))) $('seed').value = String(initialDraft.seed);
+  if (initialDraft.schedule && hasOption($('schedule'), initialDraft.schedule)) $('schedule').value = initialDraft.schedule;
+  if (initialDraft.steps && hasOption($('steps'), initialDraft.steps)) $('steps').value = String(initialDraft.steps);
+  if (initialDraft.best_of && hasOption($('best_of'), initialDraft.best_of)) $('best_of').value = String(initialDraft.best_of);
+  updateEditor();
+  updatePace();
+}
+editor.addEventListener('input', scheduleDraftSave);
+form.addEventListener('change', saveDraft);
+dialog.addEventListener('close', saveDraft);
+
+renderVoices(initialDraft?.voice);
+(async () => {
+  try {
+    await loadVoices(initialDraft?.voice);
+    if (initialDraft?.match && !$('matchPanel').hidden) $('matchVoice').checked = true;
+    updateVoiceControls();
+    await loadList();
+  } catch (error) {
+    report(error.message, true);
+  }
+})();
+  })();
+}
+</script>
+</body>
+</html>
