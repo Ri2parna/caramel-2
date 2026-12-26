@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import io
 import json
 import re
 import sys
@@ -21,7 +22,7 @@ import evaluation
 import speech_pace
 from caramel import FAST_STEPS, OUT_DIR, ROOT, VOICES, CaramelEngine
 from caramel_audiovae import DEFAULT_CLONE_SECONDS, MAX_CLONE_SECONDS
-from voice_clone import create_voice, delete_voice, safe_name
+from voice_clone import TranscriptMismatch, create_voice, delete_voice, preview_references, safe_name
 
 MAX_REQUEST_BYTES = 1_000_000
 MAX_CLONE_BODY = 64 * 1024**2
@@ -149,6 +150,40 @@ def _delete_generation(name):
         pass
 
 
+class _TrackedExecutor:
+    """Single-worker executor so GET /api/voices can return a cached snapshot while busy."""
+    def __init__(self):
+        self._pool = ThreadPoolExecutor(max_workers=1)
+        self._lock = threading.Lock()
+        self._active = 0
+
+    @property
+    def busy(self):
+        with self._lock:
+            return self._active > 0
+
+    def submit(self, fn, *args, **kwargs):
+        with self._lock:
+            self._active += 1
+
+        def run():
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                with self._lock:
+                    self._active -= 1
+
+        try:
+            return self._pool.submit(run)
+        except Exception:
+            with self._lock:
+                self._active -= 1
+            raise
+
+    def shutdown(self, *args, **kwargs):
+        return self._pool.shutdown(*args, **kwargs)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -210,8 +245,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
                 remaining -= len(chunk)
 
-    def _voices(self):
-        return self.server.model.submit(self.server.engine.voice_catalog).result()
+    def _voices(self, refresh=False):
+        cache = getattr(self.server, "_voice_cache", None)
+        if not refresh and cache is not None and getattr(self.server.model, "busy", False):
+            return cache
+        data = self.server.model.submit(self.server.engine.voice_catalog).result()
+        self.server._voice_cache = data
+        return data
 
     def _evaluation_get(self):
         port = self.server.server_port
@@ -228,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = evaluation.report(parts[0])
             elif len(parts) == 2 and parts[1] == "blind":
                 data = evaluation.blind(parts[0])
+            elif len(parts) == 3 and parts[1] == "listen":
+                return self._send_audio(evaluation.audio_path(parts[0], parts[2], listening=True))
             elif len(parts) == 2:
                 return self._send_audio(evaluation.audio_path(*parts))
             else:
@@ -266,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0))
         if self.path == "/api/evaluations":
             limit = evaluation.MAX_BODY
-        elif self.path == "/api/clone":
+        elif self.path in ("/api/clone", "/api/reference-preview"):
             limit = MAX_CLONE_BODY
         else:
             limit = MAX_REQUEST_BYTES
@@ -281,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._from_local_page():
             self._send(403, "application/json", b'{"error":"Use the local page."}')
             return
-        if self.path not in ("/api/generate", "/api/clone", "/api/delete-voice", "/api/delete-generation", "/api/evaluations", "/api/rate", "/api/delete-evaluation"):
+        if self.path not in ("/api/generate", "/api/clone", "/api/reference-preview", "/api/delete-voice", "/api/delete-generation", "/api/evaluations", "/api/rate", "/api/delete-evaluation"):
             self._send(404, "application/json", b'{"error":"Not found"}')
             return
         try:
@@ -289,17 +331,19 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/evaluations":
                 result = evaluation.run(self.server, req)
             elif self.path == "/api/rate":
-                result = evaluation.rate(req.get("id"), req.get("ratings"))
+                result = evaluation.rate(req.get("id"), req.get("ratings"), req.get("preferences"),
+                                         req.get("pair_preferences"))
             elif self.path == "/api/delete-evaluation":
                 result = evaluation.delete(req.get("id"))
             elif self.path == "/api/delete-voice":
                 self.server.model.submit(delete_voice, self.server.engine, req.get("name")).result()
-                result = self._voices()
+                result = self._voices(refresh=True)
             elif self.path == "/api/delete-generation":
                 _delete_generation(req.get("name"))
                 result = {"deleted": req["name"]}
-            elif self.path == "/api/clone":
-                name = safe_name(req.get("name"))
+            elif self.path in ("/api/clone", "/api/reference-preview"):
+                preview = self.path == "/api/reference-preview"
+                name = None if preview else safe_name(req.get("name"))
                 if req.get("backend", "caramel") not in ("caramel", "continuation") or req.get("fine_tune"):
                     raise ValueError("This voice engine or fine-tuning option is no longer supported.")
                 try:
@@ -308,20 +352,42 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Use a number of seconds, between 1 and 60.")
                 if not 1 <= max_seconds <= MAX_CLONE_SECONDS:
                     raise ValueError("Use between 1 and 60 seconds of reference audio.")
-                if req.get("audio") is not None:
-                    raw, suffix = _decode_reference_upload(req.get("audio"), req.get("filename"))
-                    with tempfile.TemporaryDirectory() as tmp:
-                        upload_path = Path(tmp) / f"reference{suffix}"
-                        upload_path.write_bytes(raw)
-                        self.server.model.submit(create_voice, self.server.engine, upload_path, name,
-                                                 max_seconds=max_seconds, transcript=req.get("transcript"),
-                                                 enable_match=req.get("enable_match") is True).result()
-                else:
-                    reference = _reference_path(req.get("path"))
-                    self.server.model.submit(create_voice, self.server.engine, reference, name,
-                                             max_seconds=max_seconds, transcript=req.get("transcript"),
-                                             enable_match=req.get("enable_match") is True).result()
-                result = {"voice": name, **self._voices()}
+                extras = req.get("extra_references", [])
+                if not isinstance(extras, list) or len(extras) > 3:
+                    raise ValueError("Choose up to three additional recordings.")
+                with tempfile.TemporaryDirectory() as tmp:
+                    paths, total = [], 0
+                    for index, item in enumerate([req, *extras]):
+                        if not isinstance(item, dict):
+                            raise ValueError("Invalid reference recording.")
+                        if item.get("audio") is None:
+                            paths.append(_reference_path(item.get("path")))
+                            continue
+                        raw, suffix = _decode_reference_upload(item["audio"], item.get("filename"))
+                        total += len(raw)
+                        if total > MAX_UPLOAD_BYTES:
+                            raise ValueError("Upload at most 45 MB of recordings in total.")
+                        path = Path(tmp) / f"reference{index}{suffix}"
+                        path.write_bytes(raw)
+                        paths.append(path)
+                    if preview:
+                        details, audio = preview_references(paths, max_seconds, req.get("transcript"),
+                                                            req.get("selections"))
+                        for item, wave in zip(details, audio):
+                            buf = io.BytesIO()
+                            sf.write(buf, wave, item["rate"], format="WAV", subtype="FLOAT")
+                            item["audio"] = base64.b64encode(buf.getvalue()).decode("ascii")
+                        return self._send(200, "application/json", json.dumps({"clips": details}).encode())
+                    try:
+                        self.server.model.submit(
+                            create_voice, self.server.engine, paths[0], name, max_seconds=max_seconds,
+                            transcript=req.get("transcript"), enable_match=req.get("enable_match") is True,
+                            extra_references=paths[1:], review_transcript=req.get("review_transcript") is True,
+                            selections=req.get("selections"),
+                        ).result()
+                    except TranscriptMismatch as exc:
+                        return self._send(200, "application/json", json.dumps({"suggestion": str(exc)}).encode())
+                result = {"voice": name, **self._voices(refresh=True)}
             else:
                 text = str(req.get("text", "")).strip()
                 voice = req.get("voice", VOICES[0])
@@ -379,12 +445,13 @@ def main():
     print("Loading Caramel-2...", flush=True)
     t0 = time.perf_counter()
     # MLX arrays belong to the thread that made them, so one thread loads and runs the model.
-    model = ThreadPoolExecutor(max_workers=1)
+    model = _TrackedExecutor()
     engine = model.submit(CaramelEngine).result()
     print(f"Ready in {time.perf_counter() - t0:.2f}s. Open http://127.0.0.1:{args.port}", flush=True)
 
     server.engine = engine
     server.model = model
+    server._voice_cache = model.submit(engine.voice_catalog).result()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -56,7 +56,7 @@ body, h1, h2, p, fieldset, legend, input {margin: 0}
 body {background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased}
 :where(button, select, textarea, input) {font: inherit; color: inherit; padding: 0; border: 0; background: none}
 :where(button,select,a,input,label:has(input)) {cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation}
-:focus-visible, :is(.voice, #tones label, .filter, .timeline):has(:focus-visible) {
+:focus-visible, :is(.voice, #tones label, .filter, .timeline, .dropzone):has(:focus-visible) {
   outline: 3px solid var(--ring); outline-offset: 3px;
 }
 button, .circle, .filter, .switch, .seed {display: inline-flex; align-items: center; justify-content: center; gap: .5rem}
@@ -105,18 +105,20 @@ fieldset,legend {border: none; padding: 0; min-width: 0}
 legend {margin-bottom: .8rem}
 .voices, #tones {display: grid; gap: .75rem; grid-template-columns: 1fr 1fr}
 .voice, #tones label {position: relative; transition: transform .2s ease, box-shadow .15s, background-color .15s, color .15s; user-select: none}
-.voice {height: 7.1rem; display: flex; justify-content: space-between; align-items: flex-start; padding: .8rem .9rem; border-radius: 1.05rem; font-size: .94rem; line-height: 1.3; font-weight: 620; letter-spacing: -.02em; color: #442311; background: linear-gradient(135deg,#fff5e7,#ffddca); isolation: isolate; --choice:#fa5926}
+.voice {height: 7.1rem; display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; padding: .8rem .9rem; border-radius: 1.05rem; font-size: .94rem; line-height: 1.25; font-weight: 620; letter-spacing: -.02em; color: #442311; background: linear-gradient(135deg,#fff5e7,#ffddca); isolation: isolate; overflow: hidden; --choice:#fa5926}
 .voice.male {--choice:#566ce9; color: #212855; background: linear-gradient(135deg,#edf5ff,#dbdcff)}
-.voice.clone {--choice:#15936f; color: #103d32; background: linear-gradient(135deg,#ecfff8,#cdf2e4)}
-.voice.clone[data-tint="1"] {--choice:#7c52cc; color: #2f1f54; background: linear-gradient(135deg,#f6f1ff,#e3d8ff)}
-.voice.clone[data-tint="2"] {--choice:#b86b14; color: #472a0b; background: linear-gradient(135deg,#fff8eb,#f7e0be)}
-.voice.clone[data-tint="3"] {--choice:#148499; color: #0f3a44; background: linear-gradient(135deg,#ecfbff,#cbeff7)}
-.voice span {max-width: 100%; overflow-wrap: anywhere}
+.voice.clone {--choice:#0e9f6e; color: #0e3d31; background: linear-gradient(135deg,#ebfff7,#c8f1e1)}
+.voice.clone[data-tint="1"] {--choice:#7c4dff; color: #2f1f54; background: linear-gradient(135deg,#f4efff,#dfd2ff)}
+.voice.clone[data-tint="2"] {--choice:#e11d48; color: #4f1324; background: linear-gradient(135deg,#fff0f3,#ffd4de)}
+.voice.clone[data-tint="3"] {--choice:#0284c7; color: #0d3a54; background: linear-gradient(135deg,#ebfbff,#c7edf9)}
+.voice-copy {display: flex; flex-direction: column; align-items: flex-start; gap: .28rem; min-width: 0; flex: 1}
+.voice-name {max-width: 100%; overflow-wrap: anywhere}
+.voice-tag {font-size: .66rem; font-weight: 640; letter-spacing: .01em; line-height: 1.2; padding: .14rem .42rem; border-radius: 99px; background: #ffffff8c; color: inherit; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px)}
 .voice-actions {display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; min-height: 2.25rem}
 #deleteVoice {color: #a92820}
 :root[data-theme=dark] #deleteVoice {color: #ff9b91}
-.art {position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; z-index: -1; stroke: none}
-.voice .tick {width: 1.2rem; height: 1.2rem; padding: .14rem; background: #ffffff60; color: transparent; border-radius: 100%; box-shadow: inset 0 0 0 1.4px #1c1b3926}
+.art {position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; z-index: -1; stroke: none; pointer-events: none}
+.voice .tick {width: 1.2rem; height: 1.2rem; flex-shrink: 0; padding: .14rem; background: #ffffff80; color: transparent; border-radius: 100%; box-shadow: inset 0 0 0 1.4px #1c1b3926}
 .voice:has(:checked) {box-shadow: inset 0 0 0 2px var(--choice)}
 .voice:has(:checked)::after {content:""; position: absolute; inset:0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--choice); pointer-events: none}
 .voice:has(:checked) .tick {color: white; background: var(--choice); box-shadow: none}
@@ -128,7 +130,7 @@ legend {margin-bottom: .8rem}
 .actions {border-top: 1px solid var(--line); padding: 1.25rem var(--pad); gap: 1.3rem; flex-wrap: wrap}
 #advanced {gap: .5rem; padding: 0 .6rem; margin-left: -.6rem}
 .switch {font-size: .84rem; color: var(--secondary); font-weight: 500; gap: .65rem; cursor: pointer}
-.switch::before {content:""; height: 1.2rem; width: 1px; margin-right: .7rem; background: var(--line)}
+.actions > .switch::before {content:""; height: 1.2rem; width: 1px; margin-right: .7rem; background: var(--line)}
 .switch input {appearance: none; background: #aaaab364; width: 2.15rem; height: 1.32rem; border-radius: 2rem; transition: background-color .15s}
 .switch input::after {display: block; content:""; background: white; width: 1.08rem; height: 1.08rem; margin: .12rem; box-shadow: 0 1px 4px #0003; border-radius: 50%; transition: transform .23s cubic-bezier(.2,.9,.3,1)}
 .switch input:checked {background: var(--accent)}
@@ -184,17 +186,27 @@ dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
 .setting label {font-size: .92rem; font-weight: 500}
 .setting select, #seed {font-size: .9rem; background: var(--control); height: 2.35rem; padding: 0 .65rem; border-radius: .65rem}
 #seed {width: 8.5rem; cursor: text}
-#cloneForm {display: grid}
-#cloneForm .setting {padding: .75rem 0}
+#cloneDialog {width: min(30rem, 92%); max-height: min(94dvh, 54rem); padding: 0; overflow: hidden}
+#cloneDialog[open] {display: flex; flex-direction: column}
+#cloneDialog .dialog-head {padding: 1.05rem 1.4rem .8rem; margin: 0; border-bottom: 1px solid var(--line); flex-shrink: 0}
+#cloneForm {display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden}
+#cloneForm .clone-body {padding: .75rem 1.4rem .45rem; overflow-y: auto; flex: 1; min-height: 0}
+#cloneForm .clone-body > p:first-child {margin-bottom: .35rem}
+#cloneForm .dialog-foot {padding: .8rem 1.4rem 1rem; margin: 0; border-top: 1px solid var(--line); background: var(--paper); flex-shrink: 0}
+#cloneForm .setting {padding: .58rem 0; min-height: 0}
 #cloneForm .setting[hidden] {display: none}
 #cloneForm .stack {flex-direction: column; align-items: stretch; justify-content: center; gap: .35rem}
 #cloneForm input[type=text], #cloneSeconds, #transcript {font-size: .9rem; background: var(--control); padding: 0 .65rem; border-radius: .65rem; width: 100%; cursor: text}
 #cloneForm input[type=text], #cloneSeconds {height: 2.35rem}
-#transcript {min-height: 4.7rem; padding: .7rem; border-radius: .75rem; font-size: .95rem; margin: 0; resize: vertical}
-#transcriptField p {margin: .2rem 0 0}
+#transcript {min-height: 3.9rem; height: 4.05rem; padding: .55rem .7rem; border-radius: .75rem; font-size: .9rem; margin: 0; resize: vertical}
+#transcriptField p {margin: .15rem 0 0; line-height: 1.38}
 #durationField label {margin-right: auto}
 #cloneSeconds {width: 5rem; text-align: center}
+#enrollField .switch {align-self: flex-start; justify-content: flex-start; color: var(--ink)}
+#enrollField p {margin: 0; line-height: 1.38}
 #cloneForm .setting > span {font-size: .86rem; color: var(--secondary)}
+#cloneCancel {background: var(--control); padding: 0 1.1rem}
+#cloneError {margin: .5rem 0 .25rem}
 #cloneError:empty {display: none}
 #reset {color: var(--accent-text)}
 @media (hover:hover) {
@@ -218,6 +230,7 @@ dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
   .workspace {display: block}
   .editor {border-right: 0; border-bottom: 1px solid var(--line)}
   textarea {flex: auto; min-height: 7rem; height: 8rem; font-size: 1.2rem; margin: 1rem 0}
+  #transcript {min-height: 4.35rem; height: 4.5rem; font-size: 1rem; margin: 0}
   .direction {gap: 1.15rem}
   .voice {height: 6.4rem}
   .create {width: 100%; display: grid; grid-template-columns: 2fr 3fr}
@@ -389,26 +402,33 @@ dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
 .dropzone {
   position: relative;
   display: grid;
-  gap: .3rem;
+  gap: .18rem;
   place-items: center;
   text-align: center;
-  padding: 1rem .9rem;
+  padding: .8rem .9rem;
   border: 1.5px dashed color-mix(in srgb, var(--secondary) 45%, transparent);
   border-radius: .85rem;
   background: var(--control);
-  font-size: .84rem;
+  font-size: .82rem;
   color: var(--secondary);
   transition: border-color 140ms, background-color 140ms;
 }
 .dropzone.drag {border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text)}
 .dropzone input[type=file] {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
 .dropzone strong {font-size:.86rem; color:var(--ink); font-weight:600; overflow-wrap:anywhere}
+#cloneDropPrompt {display:grid; gap:.12rem; line-height:1.35}
 .dropzone-file {display:flex; align-items:center; justify-content:space-between; gap:.5rem; width:100%; font-size:.82rem; position:relative; z-index:1}
 .dropzone-file span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); font-weight:550}
 #cloneClear {min-height:1.8rem; padding:0 .65rem; font-size:.76rem; background:var(--paper); position:relative; z-index:2}
 #clonePathWrap {font-size:.82rem; color:var(--secondary)}
 #clonePathWrap summary {cursor:pointer; user-select:none; padding:.15rem 0; font-weight:520}
 #clonePathWrap input {margin-top:.4rem}
+#moreClips, #reviewWords {font-size:.85rem; line-height:1.4}
+#moreClips summary {cursor:pointer; font-weight:550}
+#moreClips input {max-width:100%; margin-top:.45rem}
+#reviewWords {padding:.75rem; background:var(--control); border-radius:.75rem; overflow-wrap:anywhere}
+#reviewWords button {padding:0 .7rem; background:var(--paper); margin:.3rem .2rem 0 0}
+#reviewWords p, #moreClips p {margin:.35rem 0}
 </style>
 </head>
 <body>
@@ -482,7 +502,7 @@ dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
         <p id="transcriptHint" hidden></p>
         <div id="matchPanel" hidden>
           <label class="switch"><input type="checkbox" id="matchVoice" role="switch" aria-describedby="matchHelp">Voice match</label>
-          <p id="matchHelp">Checks four takes for wording and voice similarity. Takes longer.</p>
+          <p id="matchHelp">Checks four takes for wording and voice similarity. New profiles also compare pitch, rhythm and tone color. Takes longer.</p>
         </div>
         <fieldset id="tonePanel">
           <legend class="heading">Tone</legend>
@@ -578,48 +598,65 @@ dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
 </dialog>
 
 <dialog id="cloneDialog" aria-labelledby="cloneTitle">
-  <div class="bar"><h2 id="cloneTitle">Add a voice</h2>
+  <div class="bar dialog-head"><h2 id="cloneTitle">Add a voice</h2>
     <button type="button" class="circle" id="cloneClose" aria-label="Close"><svg><use href="#close"/></svg></button>
   </div>
   <form id="cloneForm">
-    <p>Use a clean WAV or FLAC of one person you have permission to clone. Include at least eight words to estimate their speaking pace.</p>
-    <div class="setting stack">
-      <label for="cloneName">Voice name</label>
-      <input type="text" id="cloneName" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" maxlength="48"
-             placeholder="my-voice" autocomplete="off" spellcheck="false">
-    </div>
-    <div class="setting stack">
-      <label for="cloneFile">Reference recording</label>
-      <div class="dropzone" id="cloneDrop">
-        <input type="file" id="cloneFile" accept=".wav,.flac" aria-label="Choose a WAV or FLAC recording">
-        <div id="cloneDropPrompt"><strong>Drop WAV or FLAC here</strong> or click to browse (max 45 MB)</div>
-        <div class="dropzone-file" id="cloneFileInfo" hidden>
-          <span id="cloneFileName"></span>
-          <button type="button" id="cloneClear">Clear</button>
+    <div class="clone-body">
+      <p>Use clear speech from one person you have permission to clone. Aim for at least eight words. Long quiet edges are trimmed automatically.</p>
+      <div class="setting stack">
+        <label for="cloneName">Voice name</label>
+        <input type="text" id="cloneName" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" maxlength="48"
+               placeholder="my-voice" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="setting stack">
+        <label for="cloneFile">Reference recording</label>
+        <div class="dropzone" id="cloneDrop">
+          <input type="file" id="cloneFile" accept=".wav,.flac" aria-label="Choose a WAV or FLAC recording">
+          <div id="cloneDropPrompt"><strong>Drop WAV or FLAC here</strong><span>or click to browse · max 45 MB</span></div>
+          <div class="dropzone-file" id="cloneFileInfo" hidden>
+            <span id="cloneFileName"></span>
+            <button type="button" id="cloneClear">Clear</button>
+          </div>
+        </div>
+        <details id="clonePathWrap">
+          <summary>Or enter a path on this Mac</summary>
+          <input type="text" id="clonePath" placeholder="/path/to/recording.wav"
+                 autocomplete="off" spellcheck="false" aria-label="Recording path on this Mac">
+        </details>
+      </div>
+      <div id="transcriptField" class="setting stack">
+        <label for="transcript">Exact words in the main recording (optional)</label>
+        <textarea id="transcript" rows="3" maxlength="600" placeholder="I love the sound of rain in the morning."></textarea>
+        <p id="clipHelp">Include the entire main clip (1–30 seconds). Only Normal tone continues the transcript.</p>
+        <div id="reviewWords" hidden role="status">
+          <strong>Check the transcript</strong>
+          <p id="heardWords"></p>
+          <button type="button" id="useWords">Use suggestion</button>
+          <button type="button" id="keepWords">Keep my words</button>
         </div>
       </div>
-      <details id="clonePathWrap">
-        <summary>Or enter a path on this Mac</summary>
-        <input type="text" id="clonePath" placeholder="/path/to/recording.wav"
-               autocomplete="off" spellcheck="false" aria-label="Recording path on this Mac">
+      <div id="durationField" class="setting">
+        <label for="cloneSeconds">Use first</label>
+        <input type="number" id="cloneSeconds" value="12" min="1" max="60" step="1" required>
+        <span>seconds</span>
+      </div>
+      <details id="moreClips" class="setting stack">
+        <summary>Additional recordings (optional)</summary>
+        <p>Choose up to three WAV or FLAC clips of the same speaker. We use the first 12 seconds of each. Keep all uploads within 45 MB and selected audio within 60 seconds.</p>
+        <input type="file" id="extraClips" accept=".wav,.flac" multiple aria-label="Additional recordings">
       </details>
+      <div id="enrollField" class="setting stack" hidden>
+        <label class="switch"><input type="checkbox" id="enrollMatch" role="switch">Enable voice matching</label>
+        <p>Save speaker and delivery measurements locally. Matching selects an intact take without changing its pitch or timing.</p>
+      </div>
+      <div class="setting stack" id="referencePreviewControls" hidden>
+        <button type="button" id="previewReference">Preview reference</button>
+        <div id="referencePreviews" class="stack" aria-live="polite"></div>
+      </div>
+      <p id="cloneError" class="error" role="alert"></p>
     </div>
-    <div id="transcriptField" class="setting stack">
-      <label for="transcript">Exact words in the recording (optional)</label>
-      <textarea id="transcript" rows="3" maxlength="600" placeholder="I love the sound of rain in the morning."></textarea>
-      <p id="clipHelp">With a transcript, use the exact words from the complete clip (1–30 seconds). Normal tone uses the transcript. Other tones use the audio alone.</p>
-    </div>
-    <div id="durationField" class="setting">
-      <label for="cloneSeconds">Use first</label>
-      <input type="number" id="cloneSeconds" value="12" min="1" max="60" step="1" required>
-      <span>seconds</span>
-    </div>
-    <div id="enrollField" class="setting stack" hidden>
-      <label class="switch"><input type="checkbox" id="enrollMatch" role="switch">Enable voice matching</label>
-      <p>Store a speaker vector with this Caramel profile to compare generated takes locally.</p>
-    </div>
-    <p id="cloneError" class="error" role="alert"></p>
-    <div class="bar"><button type="button" id="cloneCancel">Cancel</button>
+    <div class="bar dialog-foot"><button type="button" id="cloneCancel">Cancel</button>
       <button type="submit" id="cloneSubmit">Clone voice</button></div>
   </form>
 </dialog>
@@ -646,6 +683,13 @@ dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
             </label>
             <label>Clone versions per sentence<select id="seeds"><option value="1">1 seed · 697</option><option value="2" selected>2 seeds · 697, 701</option><option value="3">3 seeds · 697, 701, 705</option></select></label>
             <label>Take selection<select id="match"><option value="">Default for each engine</option><option value="on">Voice match · four takes per clone (slower)</option></select></label>
+            <label><input type="checkbox" id="diagnostic"> Compare all four takes</label>
+            <div id="compareSetup" class="stack" hidden>
+              <label>First profile<select id="firstProfile"></select></label>
+              <label>Second profile<select id="secondProfile"></select></label>
+              <label id="evalAdditional">Additional recordings<input type="file" id="evalExtras" accept=".wav,.flac" multiple></label>
+              <small>Include a reference for listening. Real test recordings are optional in this mode.</small>
+            </div>
           </div>
         </div>
         <div class="pair">
@@ -673,6 +717,7 @@ dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
     </section>
   </section>
   <section id="report" hidden></section>
+  <section id="listenTakes" class="panel" hidden></section>
   <section id="listen" class="panel" hidden>
     <div class="bar"><h2>Blind listening</h2><button id="exit">End session</button></div>
     <p>Listen to the reference, then rate each unlabeled clip. The order changes for each listener. You can replay either clip.</p>
@@ -690,6 +735,7 @@ dialog p {font-size: .83rem; color: var(--secondary); margin-bottom: .8rem}
   <fieldset class="stack">
     <div class="bar"><strong></strong><button type="button">Remove</button></div>
     <label>Recording · 1–30 seconds<input type="file" accept=".wav,.flac" required></label>
+    <label class="speaker-control" hidden>Different speaker reading the same line (optional)<input type="file" accept=".wav,.flac"></label>
     <label>Spoken sentence<textarea rows="2" required maxlength="240" placeholder="I went to the grocery store this morning."></textarea></label>
     <label>Tone<select><option>normal</option><option>thinking</option><option>happy</option><option>excited</option><option>serious</option><option>shout</option></select></label>
   </fieldset>
@@ -896,7 +942,7 @@ shared.onThemeChange(() => document.querySelectorAll('#evaluatePage .timeline').
 
 function show(id) {
   document.querySelectorAll('audio').forEach(a => a.pause());
-  for (const name of ['home','report','listen']) $(name).hidden = name !== id;
+  for (const name of ['home','report','listen','listenTakes']) $(name).hidden = name !== id;
   $('error').textContent = '';
   window.scrollTo(0,0);
 }
@@ -930,8 +976,8 @@ function table(parent, heads) {
     values.forEach(value => row.insertCell().append(value));
   };
 }
-function player(key, id, caption, transcript) {
-  const url = api + '/' + key + '/' + id;
+function player(key, id, caption, transcript, listening = false) {
+  const url = api + '/' + key + (listening ? '/listen/' : '/') + id;
   const box = el('div', undefined, 'player');
   const head = el('div', undefined, 'player-head');
   head.append(el('strong', caption));
@@ -1031,6 +1077,8 @@ function refreshLines() {
   fields.forEach((f,i) => {
     f.querySelector('strong').textContent = 'Sentence ' + (i+1);
     f.querySelector('button').hidden = fields.length === 1;
+    f.querySelector('input[type=file]').required = !$('diagnostic').checked;
+    f.querySelector('.speaker-control').hidden = !$('diagnostic').checked;
   });
   $('add').disabled = fields.length >= 6;
 }
@@ -1042,6 +1090,17 @@ function addLine() {
 }
 $('add').onclick = addLine;
 addLine();
+function updateComparison() {
+  const compare = $('diagnostic').checked;
+  const saved = !!$('firstProfile').value;
+  $('compareSetup').hidden = !compare;
+  $('secondProfile').disabled = !saved;
+  $('evalAdditional').hidden = saved;
+  $('referenceTranscript').disabled = compare && saved;
+  $('match').disabled = compare;
+  refreshLines();
+}
+$('diagnostic').onchange = $('firstProfile').onchange = updateComparison;
 function read(input) {
   return new Promise((resolve,reject) => {
     const reader = new FileReader();
@@ -1052,8 +1111,13 @@ function read(input) {
 }
 $('experiment').onsubmit = async event => {
   event.preventDefault();
-  const files = [...document.querySelectorAll('input[type=file]')];
-  if (files.reduce((n,f) => n + f.files[0].size, 0) > 45*1024*1024) {
+  const diagnostic = $('diagnostic').checked;
+  const profiles = diagnostic && $('firstProfile').value
+    ? [...new Set([$('firstProfile').value, $('secondProfile').value].filter(Boolean))] : [];
+  const extras = diagnostic && !profiles.length ? [...$('evalExtras').files] : [];
+  const files = [...$('experiment').querySelectorAll('input[type=file]')]
+    .filter(f => f.id !== 'evalExtras').flatMap(f => [...f.files]).concat(extras);
+  if (extras.length > 3 || files.reduce((n,f) => n + f.size, 0) > 45*1024*1024) {
     return error(new Error('Please keep all recordings together under 45 MB.'));
   }
   $('error').textContent = '';
@@ -1072,11 +1136,14 @@ $('experiment').onsubmit = async event => {
   try {
     const lines = [];
     for (const field of $('lines').children) {
+      const [recording, control] = field.querySelectorAll('input[type=file]');
       lines.push({text:field.querySelector('textarea').value, style:field.querySelector('select').value,
-                  audio:await read(field.querySelector('input'))});
+                  audio:recording.files.length ? await read(recording) : null,
+                  control:diagnostic && control.files.length ? await read(control) : null});
     }
     await request(api, {name:$('name').value, reference:await read($('reference')),
-      transcript:$('referenceTranscript').value.trim(),
+      transcript:profiles.length ? '' : $('referenceTranscript').value.trim(), diagnostic, profiles,
+      extra_references:await Promise.all(extras.map(file => read({files:[file]}))),
       match:$('match').value === 'on', seeds:Number($('seeds').value), lines});
     await home();
     $('setup').open = false;
@@ -1094,6 +1161,20 @@ $('experiment').onsubmit = async event => {
 
 async function home() {
   const data = await request(api);
+  if (data.ready && !$('firstProfile').options.length) {
+    const catalog = await request('/api/voices');
+    for (const id of ['firstProfile','secondProfile']) {
+      const choose = el('option', id === 'firstProfile' ? 'Build temporary clone' : 'No second profile');
+      choose.value = '';
+      $(id).append(choose);
+      for (const voice of catalog.voices.filter(v => !groups.includes(v))) {
+        const option = el('option',voice);
+        option.value = voice;
+        $(id).append(option);
+      }
+    }
+    updateComparison();
+  }
   $('experiment').hidden = !data.ready;
   $('missing').hidden = data.ready;
   $('runs').replaceChildren();
@@ -1121,6 +1202,7 @@ async function home() {
 
 async function report(key) {
   const data = await request(api + '/' + key);
+  if (data.version === 2) return showTakeReport(data);
   const target = $('report');
   const [ref, ...rows] = data.rows;
   const head = el('div', undefined, 'bar');
@@ -1164,13 +1246,188 @@ async function report(key) {
   show('report');
 }
 
+function showTakeReport(data) {
+  const target = $('report');
+  const [ref, ...rows] = data.rows;
+  const settings = data.settings;
+  const lookup = new Map(rows.map(row => [row.id, row]));
+  const head = el('div', undefined, 'bar');
+  head.append(button('← All evaluations', home), button('Start blind test', () => listen(data.id)));
+  const intro = el('section', undefined, 'panel');
+  intro.append(el('h2', data.name), player(data.id, ref.id, 'Reference speaker'));
+  const sessions = data.preferences || [];
+  for (const selector of ['default', 'match']) {
+    let eligible = 0, hits = 0, none = 0, unavailable = 0;
+    for (const session of sessions) {
+      for (const group of settings.groups) {
+        const picks = session[group.id];
+        if (!picks) continue;
+        if (!lookup.has(group[selector])) unavailable++;
+        else if (!picks.length) none++;
+        else {
+          eligible++;
+          if (picks.includes(group[selector])) hits++;
+        }
+      }
+    }
+    intro.append(el('p', `${selector === 'default' ? 'Default selector' : 'Voice match'} picked ${hits} of ${eligible} listener favorites. ${none} batches had no favorite and ${unavailable} choices were unavailable.`));
+  }
+  if (data.pair_preferences?.length) {
+    const totals = new Map();
+    for (const batch of settings.groups) {
+      const winner = batch.match || batch.default;
+      if (winner) totals.set(winner, settings.profiles[batch.profile].label);
+    }
+    const counts = new Map();
+    for (const session of data.pair_preferences) for (const choice of Object.values(session)) {
+      const name = totals.get(choice) ?? (choice === 'tie' ? 'Tie' : 'Neither');
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    intro.append(el('p', 'Profile preferences · ' + [...counts].map(([name,n]) => `${name} ${n}`).join(' · ')));
+  }
+  target.replaceChildren(head, intro);
+  for (const group of settings.groups) {
+    const section = el('section', undefined, 'panel');
+    const first = group.attempts.map(a => lookup.get(a.id)).find(Boolean);
+    section.append(el('h3', first?.text ?? 'No playable takes'),
+      el('p', `${settings.profiles[group.profile].label} · ${first?.style ?? '—'} · seed ${group.seed} · ${group.render_seconds.toFixed(2)} s render`));
+    const add = table(section, ['Take', 'Selection', 'To ref', 'To real', 'Word edits', 'Pitch Hz', 'Words/min', 'Quiet time', 'Default score', 'Match cost', 'Listener ratings']);
+    for (const a of group.attempts) {
+      const row = lookup.get(a.id);
+      const selected = [group.default === a.id ? 'Default' : '', group.match === a.id ? 'Voice match' : ''].filter(Boolean);
+      const ratings = data.listeners.map(s => s[a.id]).filter(Boolean);
+      const reason = a.unavailable ?? (!a.stopped ? 'Unfinished' : a.match?.reason ??
+        (a.match?.eligible === false ? 'Outside Voice match eligibility' : 'Unselected'));
+      add([a.seed, selected.join(' + ') || reason,
+        row?.similarity?.toFixed(3) ?? '—', row?.matched?.toFixed(3) ?? '—', row?.errors ?? '—',
+        row?.pitch?.[1] || '—', row?.wpm ?? '—', row?.quiet?.toFixed(2) ?? '—',
+        (a.default?.pace_score ?? a.default?.score)?.toFixed(3) ?? '—',
+        a.match?.cost?.toFixed(3) ?? '—',
+        ratings.length ? questions.map((_, i) => mean(ratings.map(r => r[i])).toFixed(1)).join(' / ') : '—']);
+      if (row) section.append(player(data.id, row.id, 'Seed ' + a.seed, row.transcript));
+    }
+    target.append(section);
+  }
+  const real = rows.filter(r => r.kind === 'real' || r.kind === 'control');
+  if (real.length) {
+    const section = el('section', undefined, 'panel');
+    section.append(el('h3', 'Held-out recordings'));
+    for (const r of real) section.append(player(data.id, r.id, (r.kind === 'control' ? 'Different speaker · ' : '') + r.text, r.transcript));
+    target.append(section);
+  }
+  show('report');
+}
+
+function listenToTakes(key, trial) {
+  const storageKey = 'caramel-listening-' + key;
+  let state = {trial, ratings:{}, preferences:{}, page:0};
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(storageKey));
+    if (cached?.trial?.groups) state = cached;
+  } catch {}
+  const {ratings, preferences} = state;
+  const pairPreferences = state.pairPreferences ||= {};
+  const root = $('listenTakes');
+  const clips = new Map(state.trial.clips.map(clip => [clip.id, clip]));
+  const grouped = new Set(state.trial.groups.flatMap(g => g.takes));
+  const pages = [...state.trial.groups, ...state.trial.clips.filter(c => !grouped.has(c.id))
+    .map(c => ({takes:[c.id], text:c.text})), ...(state.trial.pairs || []).map(p => ({...p, pair:true}))];
+  function persist() {
+    try { sessionStorage.setItem(storageKey, JSON.stringify(state)); } catch {}
+  }
+  function advance() {
+    const batch = pages[state.page];
+    const makeHead = el('div', undefined, 'bar');
+    makeHead.append(el('h2', `Blind comparison · ${state.page + 1} of ${pages.length}`),
+      button('Leave and resume later', async () => { persist(); await home(); }));
+    root.replaceChildren(makeHead, player(key, state.trial.reference, 'Reference speaker', undefined, true),
+      el('h3', batch.text));
+    const form = el('form', undefined, 'stack');
+    if (batch.id) form.append(el('p', batch.pair ? 'Which clip sounds more like the reference speaker?'
+      : 'Mark the take that sounds most like the speaker. Mark several for a tie or choose None.'));
+    batch.takes.forEach((id, i) => {
+      const item = el('fieldset', undefined, 'stack');
+      const caption = 'Clip ' + String.fromCharCode(65 + i);
+      item.append(el('legend', caption), player(key, clips.get(id).id, caption, undefined, true));
+      if (!batch.pair) questions.forEach((q, j) => {
+        const label = el('label',q);
+        const score = el('select');
+        score.name = `rating-${id}-${j}`;
+        score.required = true;
+        const blank = el('option','Choose 1–5');
+        blank.value = '';
+        score.append(blank);
+        for (let n=1; n<=5; n++) score.append(el('option',n));
+        label.append(score);
+        item.append(label);
+      });
+      if (batch.id) {
+        const label = el('label', batch.pair ? 'Prefer this clip' : 'Favorite');
+        const check = el('input');
+        Object.assign(check,{type:batch.pair ? 'radio' : 'checkbox',name:'favorite',value:id,required:!!batch.pair});
+        label.prepend(check);
+        item.append(label);
+      }
+      form.append(item);
+    });
+    if (batch.pair) {
+      for (const [title,value] of [['Tie','tie'],['Neither','none']]) {
+        const label = el('label', title);
+        const check = el('input');
+        Object.assign(check,{type:'radio',name:'favorite',value});
+        label.prepend(check);
+        form.append(label);
+      }
+    } else if (batch.id) {
+      const label = el('label','None sound like the speaker');
+      const check = el('input');
+      Object.assign(check,{type:'checkbox',name:'none'});
+      label.prepend(check);
+      form.append(label);
+    }
+    const submit = el('button', state.page === pages.length - 1 ? 'Save ratings' : 'Next');
+    submit.className = 'primary';
+    form.append(submit);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const values = new FormData(form);
+      const favorites = values.getAll('favorite');
+      if (batch.id && !batch.pair && Boolean(favorites.length) === values.has('none')) {
+        error(new Error('Choose one or more favorites, or choose None.'));
+        return;
+      }
+      if (batch.pair) pairPreferences[batch.id] = favorites[0];
+      else if (batch.id) preferences[batch.id] = favorites;
+      if (!batch.pair) for (const id of batch.takes) {
+        ratings[id] = questions.map((_,j) => Number(values.get(`rating-${id}-${j}`)));
+      }
+      if (state.page < pages.length - 1) { state.page++; persist(); advance(); return; }
+      submit.disabled = true;
+      try {
+        await request('/api/rate', {id:key, ratings, preferences,
+          pair_preferences:state.trial.pairs ? pairPreferences : undefined});
+        try { sessionStorage.removeItem(storageKey); } catch {}
+        await report(key);
+      } catch(e) { error(e); }
+      finally { submit.disabled = false; }
+    };
+    root.append(form);
+    show('listenTakes');
+  }
+  if (!pages.length) return error(new Error('This run has no playable takes.'));
+  persist();
+  advance();
+}
+
 $('exit').onclick = async () => {
   if (await shared.confirmAction('End session?', 'Leave this blind listening test without saving your ratings?', 'End session')) {
     home().catch(error);
   }
 };
 async function listen(key) {
-  const {reference,clips} = await request(api + '/' + key + '/blind');
+  const trial = await request(api + '/' + key + '/blind');
+  if (trial.groups) return listenToTakes(key, trial);
+  const {reference,clips} = trial;
   const ratings = {};
   let index = 0;
   let refPlayer, clipPlayer;
@@ -1252,7 +1509,12 @@ async function listen(key) {
   };
   advance();
 }
-home().catch(error);
+const directTrial = /^#listen\/([a-f0-9]{32})$/.exec(location.hash);
+if (directTrial) {
+  listen(directTrial[1]).catch(async e => { await home(); error(e); }).catch(error);
+} else {
+  home().catch(error);
+}
   })();
 } else {
   document.getElementById('evaluatePage').hidden = true;
@@ -1276,6 +1538,8 @@ let promptedVoices = new Set();
 let referenceWpm = {};
 let matchReady = false;
 let matchVoices = new Set();
+let deliveryVoices;
+let referencePreviewReady = false;
 let voiceOrder = [...voices];
 let selectedVoice = voices[0];
 const voiceLabel = name => BUILTIN_VOICES[name] || name;
@@ -1297,19 +1561,47 @@ const statusEl = $('status');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 
+const CLONE_PALETTES = [
+  ['#10b981', '#0d9488', '#34d399'],
+  ['#8b5cf6', '#ec4899', '#6366f1'],
+  ['#f43f5e', '#fb923c', '#ec4899'],
+  ['#0ea5e9', '#06b6d4', '#14b8a6'],
+];
+function nameHash(name) {
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return hash;
+}
 // Each strand follows a different phase between two curves, crossing at the waist.
-function drawVoice(svg, cool) {
-  const colors = cool ? ['#198aff', '#4433f6', '#27dcff'] : ['#ff8a00', '#ff3049', '#ffbf35'];
-  const bands = cool ? [
-    [74, -52, 40, 50, 108, 72, -52, 104, 109],
-    [83, 33, 7, -56, 112, 65, 48, 88, 83],
-    [64, -5, 51, 10, 96, 99, -24, 33, 70]
-  ] : [
-    [76, 51, -13, -60, 114, 64, 60, 91, 92],
-    [84, -52, 25, 54, 103, 105, -62, 50, 84],
-    [72, 0, -45, -8, 111, 84, 44, 42, 87]
-  ];
-  const id = cool ? 'blue' : 'amber';
+function drawVoice(svg, variant, seed = 0, id = 'amber') {
+  let colors, bands;
+  if (variant === 'female') {
+    colors = ['#ff8a00', '#ff3049', '#ffbf35'];
+    bands = [
+      [76, 51, -13, -60, 114, 64, 60, 91, 92],
+      [84, -52, 25, 54, 103, 105, -62, 50, 84],
+      [72, 0, -45, -8, 111, 84, 44, 42, 87]
+    ];
+    id = 'amber';
+  } else if (variant === 'male') {
+    colors = ['#198aff', '#4433f6', '#27dcff'];
+    bands = [
+      [74, -52, 40, 50, 108, 72, -52, 104, 109],
+      [83, 33, 7, -56, 112, 65, 48, 88, 83],
+      [64, -5, 51, 10, 96, 99, -24, 33, 70]
+    ];
+    id = 'blue';
+  } else {
+    colors = CLONE_PALETTES[seed % CLONE_PALETTES.length];
+    const p = ((seed >> 2) % 360) * Math.PI / 180;
+    const s = n => Math.round(Math.sin(p + n) * 26);
+    const c = n => Math.round(Math.cos(p + n) * 18);
+    bands = [
+      [76 + c(0), -40 + s(1), 22 + c(2), 48 - s(3), 108 + c(4), 68 + s(0) * 0.4, 38 - s(2), 70 + c(3), 98 + c(1) * 0.5],
+      [84 - c(1), 36 - s(0), -18 + s(2), -44 + c(3), 106 - c(2), 96 - s(1) * 0.4, -46 + c(4), 38 + s(3), 82 - c(0) * 0.5],
+      [68 + c(3), 12 + s(4), 34 - c(1), -12 + s(2), 102 + c(0), 82 + s(3) * 0.35, -18 - c(2), 42 - s(0), 76 + c(4) * 0.4]
+    ];
+  }
   let markup = '<defs>';
   for (let i = 0; i < 3; i++) {
     markup += `<linearGradient id="${id}${i}"><stop stop-color="${colors[i]}"/><stop offset=".54" stop-color="${colors[(i+1)%3]}"/><stop offset="1" stop-color="${colors[i]}"/></linearGradient>`;
@@ -1418,7 +1710,7 @@ function renderFilters() {
   $('filterLabel').textContent = filter.selectedOptions[0].text;
 }
 function updatePace() {
-  const rate = referenceWpm[form.elements.voice.value];
+  const rate = referenceWpm[form.elements.voice?.value];
   const reference = Number.isFinite(rate) ? rate : null;
   const single = !$('matchVoice').checked && $('best_of').value === '1';
   $('pace').disabled = single;
@@ -1441,12 +1733,17 @@ function updateVoiceControls() {
   updatePace();
 }
 $('matchVoice').onchange = updateVoiceControls;
-$('voices').onchange = updateVoiceControls;
+$('voices').onchange = () => {
+  $('matchVoice').checked = matchReady && deliveryVoices?.has(form.elements.voice.value);
+  updateVoiceControls();
+};
 function setCatalog(data, select) {
   referenceWpm = data.reference_wpm || {};
   promptedVoices = new Set(data.prompted || []);
   matchReady = !!data.match_ready;
   matchVoices = new Set(data.match_voices || []);
+  deliveryVoices = data.delivery_voices && new Set(data.delivery_voices);
+  referencePreviewReady = data.reference_preview === true;
   voices = data.voices;
   renderVoices(select);
 }
@@ -1456,35 +1753,41 @@ function renderVoices(select) {
     : voices.includes(chosen) ? chosen : voices[0];
   const container = $('voices');
   container.replaceChildren();
-  for (const name of voices) {
+  voices.forEach((name, idx) => {
+    const isBuiltin = !!BUILTIN_VOICES[name];
+    const hash = isBuiltin ? 0 : nameHash(name);
     const label = document.createElement('label');
-    label.className = 'voice' + (!BUILTIN_VOICES[name] ? ' clone'
+    label.className = 'voice' + (!isBuiltin ? ' clone'
       : name === 'caramel-2-male' ? ' male' : '');
-    if (!BUILTIN_VOICES[name]) {
-      let hash = 0;
-      for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-      label.dataset.tint = String(hash % 4);
-    }
+    if (!isBuiltin) label.dataset.tint = String(hash % CLONE_PALETTES.length);
     const input = document.createElement('input');
     input.type = 'radio';
     input.name = 'voice';
     input.value = name;
     input.checked = name === selectedVoice;
+    const copy = document.createElement('div');
+    copy.className = 'voice-copy';
     const text = document.createElement('span');
-    text.textContent = voiceLabel(name) + (promptedVoices.has(name) ? " · Transcribed" : "");
+    text.className = 'voice-name';
+    text.textContent = voiceLabel(name);
+    copy.append(text);
+    if (promptedVoices.has(name)) {
+      const tag = document.createElement('span');
+      tag.className = 'voice-tag';
+      tag.textContent = 'Transcribed';
+      copy.append(tag);
+    }
     const tick = svgEl('svg', 'tick');
     iconUse(tick, 'check');
-    label.append(input, text, tick);
-    if (BUILTIN_VOICES[name]) {
-      const art = svgEl('svg', 'art');
-      art.setAttribute('aria-hidden', 'true');
-      art.setAttribute('viewBox', '0 0 180 108');
-      art.setAttribute('preserveAspectRatio', 'none');
-      label.append(art);
-    }
+    const art = svgEl('svg', 'art');
+    art.setAttribute('aria-hidden', 'true');
+    art.setAttribute('viewBox', '0 0 180 108');
+    art.setAttribute('preserveAspectRatio', 'none');
+    const variant = name === 'caramel-2-female' ? 'female' : name === 'caramel-2-male' ? 'male' : 'clone';
+    drawVoice(art, variant, hash, `clone${idx}_`);
+    label.append(input, copy, tick, art);
     container.append(label);
-  }
-  container.querySelectorAll('.voice .art').forEach((svg, i) => drawVoice(svg, i === 1));
+  });
   voiceOrder = [...voices].sort((a, b) => b.length - a.length);
   renderFilters();
   updateVoiceControls();
@@ -1543,7 +1846,19 @@ $('seed').onkeydown = e => { if (e.key === 'Enter') $('done').click(); };
 const cloneDialog = $('cloneDialog');
 const cloneFields = ['cloneName', 'clonePath', 'cloneSeconds', 'transcript'];
 let cloneSelectedFile = null;
+let referenceSelections = null;
+let previewClips = [];
+let suggestedWords = '';
+let keepTranscript = false;
+function resetReview() {
+  $('reviewWords').hidden = true;
+  $('heardWords').textContent = '';
+  suggestedWords = '';
+  keepTranscript = false;
+}
 function setCloneFile(file) {
+  resetReview();
+  resetReferencePreview();
   if (!file) {
     cloneSelectedFile = null;
     $('cloneFile').value = '';
@@ -1552,10 +1867,12 @@ function setCloneFile(file) {
     return;
   }
   if (!/\.(wav|flac)$/i.test(file.name)) {
+    $('cloneFile').value = '';
     $('cloneError').textContent = 'Choose a WAV or FLAC recording.';
     return;
   }
   if (file.size > 45 * 1024 * 1024) {
+    $('cloneFile').value = '';
     $('cloneError').textContent = 'Please choose a recording under 45 MB.';
     return;
   }
@@ -1579,7 +1896,10 @@ for (const ev of ['dragleave', 'drop']) {
   $('cloneDrop').addEventListener(ev, event => {
     event.preventDefault();
     $('cloneDrop').classList.remove('drag');
-    if (ev === 'drop' && event.dataTransfer?.files?.[0]) setCloneFile(event.dataTransfer.files[0]);
+    if (ev !== 'drop' || cloneDialog.hasAttribute('aria-busy')) return;
+    const files = event.dataTransfer?.files;
+    if (files?.length > 1) $('cloneError').textContent = 'Drop one main clip here. Choose the others under Additional recordings.';
+    else if (files?.length) setCloneFile(files[0]);
   });
 }
 function readFileBase64(file) {
@@ -1590,14 +1910,137 @@ function readFileBase64(file) {
     reader.readAsDataURL(file);
   });
 }
+function resetReferencePreview() {
+  referenceSelections = null;
+  previewClips = [];
+  for (const audio of $('referencePreviews').querySelectorAll('audio')) {
+    audio.pause();
+    URL.revokeObjectURL(audio.src);
+  }
+  $('referencePreviews').replaceChildren();
+}
+async function referencePayload() {
+  const path = $('clonePath').value.trim();
+  const transcript = $('transcript').value.trim();
+  const max_seconds = transcript ? 30 : $('cloneSeconds').valueAsNumber;
+  const files = [...$('extraClips').files];
+  if (!cloneSelectedFile && !path) throw new Error('Choose a main recording first.');
+  if (!Number.isFinite(max_seconds) || max_seconds < 1 || max_seconds > 60) {
+    throw new Error('Use between 1 and 60 seconds of reference audio.');
+  }
+  if (files.length > 3 || files.some(f => !/\.(wav|flac)$/i.test(f.name)) ||
+      files.reduce((total, f) => total + f.size, cloneSelectedFile?.size || 0) > 45 * 1024 * 1024) {
+    throw new Error('Choose up to three extra WAV or FLAC clips and keep all uploads within 45 MB.');
+  }
+  const upload = async file => ({filename:file.name, audio:await readFileBase64(file)});
+  const source = cloneSelectedFile ? await upload(cloneSelectedFile) : {path};
+  return {...source, transcript, max_seconds, extra_references:await Promise.all(files.map(upload))};
+}
+async function previewReference(selections = null) {
+  if (cloneDialog.hasAttribute('aria-busy')) return;
+  const root = $('referencePreviews');
+  const controls = [...$('cloneForm').elements, $('cloneClose')];
+  cloneDialog.setAttribute('aria-busy', 'true');
+  controls.forEach(control => control.disabled = true);
+  $('cloneError').textContent = '';
+  $('previewReference').textContent = 'Checking recordings…';
+  try {
+    const payload = await referencePayload();
+    const data = await request('/api/reference-preview', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...payload,selections})});
+    resetReferencePreview();
+    previewClips = data.clips;
+    const fields = [];
+    previewClips.forEach((clip,i) => {
+      const section = document.createElement('fieldset');
+      section.className = 'setting stack';
+      const legend = document.createElement('legend');
+      legend.textContent = i === 0 ? 'Main recording' : 'Additional recording ' + i;
+      section.append(legend);
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.preload = 'none';
+      audio.setAttribute('aria-label', legend.textContent + ' excerpt');
+      const bytes = Uint8Array.from(atob(clip.audio), c => c.charCodeAt(0));
+      audio.src = URL.createObjectURL(new Blob([bytes], {type:'audio/wav'}));
+      audio.onplay = () => document.querySelectorAll('audio').forEach(a => { if (a !== audio) a.pause(); });
+      section.append(audio);
+      const summary = document.createElement('p');
+      summary.textContent = `${clip.audible_seconds} s audible · ${clip.wpm ? clip.wpm + ' words/min' : 'Pace unavailable'}`;
+      section.append(summary);
+      const words = document.createElement('p');
+      words.textContent = clip.heard === undefined ? 'Transcript unchecked.' : clip.heard || 'No words recognized.';
+      section.append(words);
+      for (const warning of clip.warnings) {
+        const note = document.createElement('p');
+        note.textContent = warning;
+        section.append(note);
+      }
+      const inputs = clip.bounds.map((sample,j) => {
+        const label = document.createElement('label');
+        label.textContent = j ? 'End (seconds)' : 'Start (seconds)';
+        const input = document.createElement('input');
+        Object.assign(input,{type:'number',min:0,max:clip.samples/clip.rate,step:'any',
+          value:String(sample/clip.rate)});
+        input.oninput = () => { referenceSelections = null; apply.disabled = true; status.textContent = 'Preview the edited boundaries before using them.'; };
+        label.append(input);
+        section.append(label);
+        return input;
+      });
+      fields.push(inputs);
+      root.append(section);
+    });
+    const action = (label, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.onclick = fn;
+      root.append(b);
+      return b;
+    };
+    action('Preview edited boundaries', () => previewReference(fields.map((inputs,i) =>
+      inputs.map(input => Math.round(input.valueAsNumber * previewClips[i].rate)))));
+    action('Preview without edge trims', () => previewReference(previewClips.map(c =>
+      [0, Math.min(c.samples, c.limit_samples)])));
+    const apply = action('Use these excerpts', () => {
+      referenceSelections = previewClips.map(c => c.bounds);
+      status.textContent = 'These excerpts will be used when you clone the voice.';
+    });
+    const status = document.createElement('p');
+    root.append(status);
+  } catch (e) {
+    $('cloneError').textContent = e.message;
+  } finally {
+    cloneDialog.removeAttribute('aria-busy');
+    controls.forEach(control => control.disabled = false);
+    updateCloneFields();
+    $('previewReference').textContent = 'Preview reference';
+  }
+}
+$('previewReference').onclick = () => previewReference();
 function updateCloneFields() {
   const prompted = !!$('transcript').value.trim();
   $('durationField').hidden = prompted;
   $('cloneSeconds').disabled = prompted;
   $('cloneSeconds').required = !prompted;
   $('enrollField').hidden = !matchReady;
+  $('clipHelp').textContent = 'Enter the entire main clip (1–30 seconds). ' +
+    (!deliveryVoices ? 'Restart web.py and refresh for transcript review and additional recordings.' :
+      matchReady ? 'We check the words locally before saving.' : 'Local transcript checking requires the evaluation setup.');
 }
-$('transcript').oninput = updateCloneFields;
+$('transcript').oninput = () => { resetReview(); resetReferencePreview(); updateCloneFields(); };
+$('clonePath').oninput = () => { resetReview(); resetReferencePreview(); };
+$('cloneSeconds').oninput = $('extraClips').onchange = resetReferencePreview;
+$('useWords').onclick = () => {
+  $('transcript').value = suggestedWords;
+  resetReview();
+  updateCloneFields();
+  $('transcript').focus();
+};
+$('keepWords').onclick = () => {
+  keepTranscript = true;
+  $('cloneForm').requestSubmit();
+};
 let cloneSaved;
 function cancelClone(event) {
   if (cloneDialog.hasAttribute('aria-busy')) {
@@ -1609,7 +2052,12 @@ function cancelClone(event) {
   cloneDialog.close();
 }
 $('cloneOpen').onclick = () => {
-  $('enrollMatch').checked = false;
+  // An older server can serve the new HTML but silently ignore additional clips.
+  $('moreClips').hidden = !deliveryVoices;
+  $('referencePreviewControls').hidden = !referencePreviewReady;
+  $('enrollMatch').checked = matchReady && !!deliveryVoices;
+  $('extraClips').value = '';
+  $('moreClips').open = false;
   cloneSaved = cloneFields.map(id => $(id).value);
   setCloneFile(null);
   $('clonePathWrap').open = false;
@@ -1634,6 +2082,12 @@ $('cloneForm').onsubmit = async event => {
   const path = $('clonePath').value.trim();
   const seconds = $('cloneSeconds').valueAsNumber;
   const transcript = $('transcript').value.trim();
+  const extras = [...$('extraClips').files];
+  if (extras.length > 3 || extras.some(f => !/\.(wav|flac)$/i.test(f.name)) ||
+      extras.reduce((sum, f) => sum + f.size, cloneSelectedFile?.size || 0) > 45 * 1024 * 1024) {
+    $('cloneError').textContent = 'Choose up to three extra WAV or FLAC clips and keep all uploads within 45 MB.';
+    return;
+  }
   if (!name || (!cloneSelectedFile && !path) || (!transcript && !Number.isFinite(seconds))) {
     $('cloneError').textContent = 'Enter a voice name and drop a WAV/FLAC recording (or provide a path on this Mac).';
     return;
@@ -1651,20 +2105,27 @@ $('cloneForm').onsubmit = async event => {
   });
   report('Cloning voice…');
   try {
-    const payload = {name, transcript, max_seconds:transcript ? 30 : seconds, enable_match:$('enrollMatch').checked};
-    if (cloneSelectedFile) {
-      payload.audio = await readFileBase64(cloneSelectedFile);
-      payload.filename = cloneSelectedFile.name;
-    } else {
-      payload.path = path;
-    }
+    const payload = {...await referencePayload(), name, enable_match:$('enrollMatch').checked,
+      review_transcript:!keepTranscript, selections:referenceSelections};
     const data = await request('/api/clone', {method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify(payload)});
     stopTimer();
+    if ('suggestion' in data) {
+      suggestedWords = data.suggestion;
+      $('heardWords').textContent = suggestedWords ? `Local recognition heard “${suggestedWords}”` : 'No words were recognized.';
+      $('useWords').hidden = !suggestedWords || suggestedWords.length > 600;
+      $('reviewWords').hidden = false;
+      $('reviewWords').scrollIntoView({block:'nearest'});
+      report('Review the transcript before saving.', false, false);
+      return;
+    }
     cloneDialog.close();
     $('cloneForm').reset();
     setCloneFile(null);
     setCatalog(data, name);
+    $('matchVoice').checked = payload.enable_match && matchVoices.has(name);
+    updateVoiceControls();
+    saveDraft();
     report(`Voice ${name} is ready and selected.`);
   } catch (error) {
     stopTimer();
@@ -1978,16 +2439,17 @@ if (initialDraft && typeof initialDraft === 'object') {
   if (initialDraft.steps && hasOption($('steps'), initialDraft.steps)) $('steps').value = String(initialDraft.steps);
   if (initialDraft.best_of && hasOption($('best_of'), initialDraft.best_of)) $('best_of').value = String(initialDraft.best_of);
   updateEditor();
-  updatePace();
 }
 editor.addEventListener('input', scheduleDraftSave);
 form.addEventListener('change', saveDraft);
 dialog.addEventListener('close', saveDraft);
 
+let userPickedVoice = false;
+$('voices').addEventListener('change', () => { userPickedVoice = true; }, true);
 renderVoices(initialDraft?.voice);
 (async () => {
   try {
-    await loadVoices(initialDraft?.voice);
+    setCatalog(await request('/api/voices'), userPickedVoice ? undefined : initialDraft?.voice);
     if (initialDraft?.match && !$('matchPanel').hidden) $('matchVoice').checked = true;
     updateVoiceControls();
     await loadList();
