@@ -16,6 +16,8 @@ Only clone voices you have the right to use.
 from __future__ import annotations
 
 import argparse
+import json
+import warnings
 from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -28,7 +30,9 @@ import caramel
 import speech_pace
 import voice_match
 from caramel import VOICES, VOICE_NAME, CaramelEngine, _validated_profile, discover_voices
-from caramel_audiovae import DEFAULT_CHECKPOINT, DEFAULT_CLONE_SECONDS, MAX_CLONE_SECONDS, HOP, SAMPLE_RATE, AudioVAEEncoder
+from caramel_audiovae import (DEFAULT_CHECKPOINT, DEFAULT_CLONE_SECONDS, MAX_CLONE_SECONDS,
+                              HOP, SAMPLE_RATE, AudioVAEEncoder, encode_audio, read_reference)
+from evaluation_models import activity
 
 REF_START_ID = 103
 REF_END_ID = 104
@@ -47,16 +51,126 @@ def safe_name(name: object) -> str:
     return text
 
 
+class TranscriptMismatch(ValueError):
+    """Studio can ask the user to review a possible transcription error."""
+
+
+def edge_bounds(audio):
+    """Remove long quiet edges in 100 ms increments, preserving breaths and internal pauses."""
+    start, end, _, _ = activity(audio)
+    margin, step = int(.16 * SAMPLE_RATE), SAMPLE_RATE // 10
+    def trim(samples):
+        return ((samples - margin) // step) * step if samples >= 4 * step else 0
+
+    left, right = trim(start), trim(len(audio) - end)
+    if end - start < SAMPLE_RATE // 4:
+        raise ValueError("Too little audible speech. Choose a longer reference.")
+    return left, len(audio) - right
+
+
+def trim_edges(audio):
+    start, end = edge_bounds(audio)
+    return audio[start:end]
+
+
+def reference_selection(path, limit, *, transcribed=False, selection=None):
+    """Return the measured excerpt, exact encoder interval and offset in the source."""
+    if selection is None:
+        audio, _ = read_reference(path, limit, full_clip=transcribed)
+        return audio, edge_bounds(audio), 0
+    if (not isinstance(selection, list) or len(selection) != 2
+            or any(type(n) is not int for n in selection)):
+        raise ValueError("Invalid reference boundaries.")
+    start, end = selection
+    audio, _ = read_reference(path, MAX_CLONE_SECONDS)
+    if not 0 <= start < end <= len(audio) or end - start > round(limit * SAMPLE_RATE):
+        raise ValueError("Select a reference excerpt within the allowed duration.")
+    clip = audio[start:end]
+    edge_bounds(clip)
+    return clip, (0, len(clip)), start
+
+
+def preview_references(paths, max_seconds, transcript, selections=None):
+    """Inspect finite, contiguous excerpts. Neither user files nor profiles are written."""
+    if transcript is not None and not isinstance(transcript, str):
+        raise ValueError("Transcript must be text.")
+    if selections is not None and (not isinstance(selections, list) or len(selections) != len(paths)):
+        raise ValueError("Supply boundaries for each recording.")
+    originals, previews, details = [], [], []
+    for i, path in enumerate(paths):
+        transcribed = i == 0 and bool(transcript and transcript.strip())
+        limit = 30 if transcribed else max_seconds if i == 0 else DEFAULT_CLONE_SECONDS
+        audio, _ = read_reference(path, MAX_CLONE_SECONDS)
+        selection = selections[i] if selections else None
+        later_excerpt = False
+        if selection is not None:
+            clip, _, offset = reference_selection(path, limit, selection=selection)
+            bounds = offset, offset + len(clip)
+        else:
+            stop = min(len(audio), round(limit * SAMPLE_RATE))
+            bounds = (0, stop)
+            if not transcribed or len(audio) <= stop:
+                try:
+                    bounds = edge_bounds(audio[:stop])
+                except ValueError:
+                    # Offer a later contiguous window when the opening contains no clear speech.
+                    start, _, _, _ = activity(audio)
+                    left = max(0, min(start - SAMPLE_RATE // 5, len(audio) - stop))
+                    a, b = edge_bounds(audio[left:left + stop])
+                    bounds = left + a, left + b
+                    later_excerpt = left > 0
+        clip = audio[slice(*bounds)]
+        start, end, pauses, quiet = activity(clip)
+        warnings = []
+        if np.count_nonzero(np.abs(audio) >= .999) >= 3:
+            warnings.append("Possible clipping. Listen for distortion.")
+        if end - start < 4 * SAMPLE_RATE:
+            warnings.append("Too short to estimate typical pauses.")
+        if any(np.array_equal(other, audio) for other in originals):
+            warnings.append("This recording duplicates an earlier clip.")
+        if transcribed and len(audio) > limit * SAMPLE_RATE:
+            warnings.append("Select an excerpt of at most 30 seconds and confirm its exact words.")
+        originals.append(audio)
+        previews.append(clip)
+        details.append(dict(bounds=list(bounds), samples=len(audio), rate=SAMPLE_RATE,
+                            limit_samples=round(limit * SAMPLE_RATE),
+                            audible_seconds=round((end - start) / SAMPLE_RATE, 2),
+                            pauses=pauses, quiet_seconds=quiet, warnings=warnings, later_excerpt=later_excerpt))
+    checks = voice_match.review_references(originals, [d["bounds"] for d in details], transcript,
+                                          [d["limit_samples"] for d in details], selections)
+    for i, (info, original) in enumerate(zip(details, originals)):
+        check = checks[i] if checks else {}
+        if "bounds" in check:
+            info["bounds"] = check.pop("bounds")
+            previews[i] = original[slice(*info["bounds"])]
+        if (check.get("lost_words") and (not selections or selections[i] is None)
+                and not info["later_excerpt"]):
+            limit = info["limit_samples"]
+            conservative = original[:limit]
+            info["bounds"] = [0, len(conservative)]
+            previews[i] = conservative
+            check["warnings"].append("The suggested trim changed the recognized words. The edges were restored.")
+            check["heard"] = check["original_words"]
+            check["wpm"] = speech_pace.reference_wpm(check["heard"], conservative, SAMPLE_RATE)
+        info["warnings"].extend(check.pop("warnings", []))
+        info.update(check)
+        clip = previews[i]
+        start, end, pauses, quiet = activity(clip)
+        info.update(audible_seconds=round((end - start) / SAMPLE_RATE, 2), pauses=pauses, quiet_seconds=quiet)
+    return details, previews
+
+
 def build_voice(engine: CaramelEngine, reference: str | Path, name: str,
                 checkpoint: Path = DEFAULT_CHECKPOINT, max_seconds: float = DEFAULT_CLONE_SECONDS,
-                enable_match: bool = False, *, transcript=None) -> Dict[str, object]:
+                enable_match: bool = False, *, transcript=None, extra_references=(),
+                review_transcript=False, selections=None, selection_info=None) -> Dict[str, object]:
     """Build a voice with optional continuation, reference pace and speaker matching."""
     name = safe_name(name)
     if transcript is not None and not isinstance(transcript, str):
         raise ValueError("Transcript must be text.")
     transcript = (transcript.strip() or None) if transcript is not None else None
     if transcript is not None:
-        if not isinstance(transcript, str) or not 1 <= len(transcript.strip()) <= 600:
+        if len(transcript) > 600:
             raise ValueError("Enter the exact reference transcript (1–600 characters).")
         max_seconds = 30
     checkpoint = Path(checkpoint)
@@ -64,10 +178,35 @@ def build_voice(engine: CaramelEngine, reference: str | Path, name: str,
         raise FileNotFoundError(
             f"the AudioVAE checkpoint isn't at {checkpoint}. See the README download command."
         )
+    if not isinstance(extra_references, (tuple, list)) or len(extra_references) > 3:
+        raise ValueError("Choose up to three additional recordings.")
+    if selections is not None and (not isinstance(selections, list) or len(selections) != len(extra_references) + 1):
+        raise ValueError("Supply boundaries for each recording.")
+    clips, trimmed = [], []
+    for i, path in enumerate([reference, *extra_references]):
+        limit = max_seconds if i == 0 else DEFAULT_CLONE_SECONDS
+        wave, (start, end), offset = reference_selection(
+            path, limit, transcribed=(i == 0 and transcript is not None),
+            selection=selections[i] if selections is not None else None)
+        clips.append(wave)
+        trimmed.append(wave[start:end])
+        if selection_info is not None:
+            selection_info.append([offset + start, offset + end])
+        if sum(map(len, clips)) > MAX_CLONE_SECONDS * SAMPLE_RATE:
+            raise ValueError("Choose recordings totaling at most 60 seconds of selected audio.")
+    # Recognition benefits from the original margins, including quiet consonants.
+    analysis = voice_match.analyze_references(clips, transcript, enable_match)
+    if "suggestion" in analysis:
+        if review_transcript:
+            raise TranscriptMismatch(analysis["suggestion"])
+        warnings.warn("Local speech recognition differs from the supplied transcript. Using your wording.")
     patch = engine.patch_size
     encoder = _encoder(checkpoint)
-    latent, _, audio = encoder.encode_reference(reference, max_seconds, patch, full_clip=transcript is not None)
-    patches = latent.reshape(1, -1, patch, engine.feat_dim)
+    # Encode separately so each clip starts with fresh causal state. Only the
+    # primary clip belongs to the transcribed continuation.
+    latents = [encode_audio(encoder, clip, patch) for clip in trimmed]
+    lengths = [x.shape[1] // patch for x in latents]
+    patches = mx.concatenate(latents, axis=1).reshape(1, -1, patch, engine.feat_dim)
     ref_len = patches.shape[1]
 
     m = engine.model
@@ -94,21 +233,21 @@ def build_voice(engine: CaramelEngine, reference: str | Path, name: str,
         f"{name}.vec": _speaker_vector(patches),
     }
     mx.eval(*tensors.values())
+    if len(lengths) > 1:
+        tensors[f"{name}.lengths"] = mx.array(lengths, dtype=mx.int32)
     if transcript is not None:
-        # Continuation must end on the final real sample. The isolated reference
-        # above uses right padding instead, so encode again if alignment differs.
-        pad = (-len(audio)) % (patch * HOP)
-        prompt = encoder(mx.array(np.pad(audio, (pad, 0))[None, :, None])) if pad else latent
-        prompt = prompt.reshape(patches.shape)
-        tensors[f"{name}.prompt"] = prompt.astype(mx.bfloat16)
-        tensors[f"{name}.transcript"] = mx.array(list(transcript.strip().encode()), dtype=mx.uint8)
-        wpm = speech_pace.reference_wpm(transcript, audio, SAMPLE_RATE)
-    else:
-        wpm = voice_match.estimate_reference_pace(audio)
-    if wpm is not None:
+        audio = trimmed[0]
+        prompt = encode_audio(encoder, audio, patch, continuation=True) if len(audio) % (patch * HOP) else latents[0]
+        tensors[f"{name}.prompt"] = prompt.reshape(1, lengths[0], patch, engine.feat_dim).astype(mx.bfloat16)
+        tensors[f"{name}.transcript"] = mx.array(list(transcript.encode()), dtype=mx.uint8)
+    wpm = analysis.get("wpm")
+    if not wpm and transcript:
+        wpm = speech_pace.reference_wpm(transcript, clips[0], SAMPLE_RATE)
+    if wpm:
         tensors[f"{name}.wpm"] = mx.array([wpm], dtype=mx.int32)
     if enable_match:
-        tensors[f"{name}.speaker"] = mx.array(voice_match.enrollment(audio))
+        for field in ("speaker", "delivery"):
+            tensors[f"{name}.{field}"] = mx.array(analysis[field], dtype=mx.float32)
     return tensors
 
 
@@ -159,11 +298,13 @@ def delete_voice(engine: CaramelEngine, name: str) -> None:
 
 def create_voice(engine: CaramelEngine, reference: str | Path, name: str,
                  checkpoint: Path = DEFAULT_CHECKPOINT, max_seconds: float = DEFAULT_CLONE_SECONDS,
-                 enable_match: bool = False, *, transcript=None) -> Path:
+                 enable_match: bool = False, *, transcript=None, extra_references=(),
+                 review_transcript=False, selections=None) -> Path:
     """Build and save a voice in one call, for the web server's model thread."""
     _new_profile_path(name)
     tensors = build_voice(engine, reference, name, checkpoint, max_seconds, enable_match,
-                          transcript=transcript)
+                          transcript=transcript, extra_references=extra_references, review_transcript=review_transcript,
+                          selections=selections)
     return save_voice(engine, tensors, name)
 
 
@@ -171,35 +312,51 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Turn a reference recording into a Caramel-2 voice.")
     p.add_argument("reference", nargs="?", help="Clean mono/stereo recording of the speaker (8–384 kHz).")
     p.add_argument("--transcript", help="Exact words spoken in the complete reference recording.")
+    p.add_argument("--extra-reference", action="append", default=[], metavar="WAV",
+                   help="Additional clip of the same speaker, up to three, first 12 seconds each.")
     p.add_argument("--name", help="Name for the new voice.")
     p.add_argument("--checkpoint", type=Path, default=DEFAULT_CHECKPOINT,
                    help="VoxCPM2 audiovae.safetensors (default: weights/audiovae.safetensors).")
     p.add_argument("--max-seconds", type=float, default=DEFAULT_CLONE_SECONDS,
                    help="Reference length from 1 to 60 seconds (default 12).")
     p.add_argument("--dry-run", action="store_true", help="Build the profile without saving it.")
+    p.add_argument("--preview", action="store_true", help="Report proposed reference boundaries without building a voice.")
+    p.add_argument("--excerpt", type=float, nargs=2, metavar=("START", "END"),
+                   help="Select the main recording interval in seconds. Transcribe only that excerpt.")
     p.add_argument("--enable-match", action="store_true", help="Save a speaker vector for Caramel voice matching.")
     p.add_argument("--list", action="store_true", help="List available voices and exit.")
     args = p.parse_args()
     if args.list:
         print("\n".join(discover_voices()))
         return
-    if not args.reference or not args.name:
-        p.error("provide a reference recording and --name (or --list)")
-    if not args.checkpoint.exists():
+    if not args.reference or (not args.name and not args.preview):
+        p.error("provide a reference recording and --name, or use --preview")
+    if not args.preview and not args.checkpoint.exists():
         p.error(f"the AudioVAE checkpoint isn't at {args.checkpoint}. See the README download command.")
     if not 1 <= args.max_seconds <= MAX_CLONE_SECONDS:
         p.error("--max-seconds must be between 1 and 60")
     try:
+        selections = None
+        if args.excerpt:
+            selections = [[round(t * SAMPLE_RATE) for t in args.excerpt], *[None] * len(args.extra_reference)]
+        if len(args.extra_reference) > 3:
+            raise ValueError("Choose up to three additional recordings.")
+        if args.preview:
+            details, _ = preview_references([args.reference, *args.extra_reference],
+                                            args.max_seconds, args.transcript, selections)
+            print(json.dumps(details, indent=2))
+            return
         name = _new_profile_path(args.name).stem
         engine = CaramelEngine()
         tensors = build_voice(engine, args.reference, name, args.checkpoint, args.max_seconds, args.enable_match,
-                              transcript=args.transcript)
+                              transcript=args.transcript, extra_references=args.extra_reference,
+                              selections=selections)
         if args.dry_run:
             _validated_profile(tensors, name)
             print({k: tuple(v.shape) for k, v in tensors.items()})
             return
         path = save_voice(engine, tensors, name)
-    except (ValueError, OSError, RuntimeError) as exc:
+    except (ValueError, OSError, RuntimeError, OverflowError) as exc:
         p.error(str(exc))
     print(f"Saved voice {name!r} to {path}")
     print(f"Try: .venv/bin/python caramel.py --voice {name} \"Hello there.\"")

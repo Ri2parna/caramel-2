@@ -103,10 +103,25 @@ def _validated_profile(raw, name):
         if speaker.shape != (192,) or not np.isclose(np.linalg.norm(speaker), 1, atol=1e-4):
             raise ValueError("Invalid voice matching vector.")
         tensors["speaker"] = speaker
+    if f"{name}.delivery" in raw:
+        features = np.asarray(raw[f"{name}.delivery"], dtype=np.float32)
+        if ("speaker" not in tensors or features.shape != (9,) or not np.isfinite(features).all()
+                or not (np.all(features[:3] == 0) or 65 <= features[0] <= features[1] <= features[2] <= 500)
+                or not (features[3] == -1 or 0 <= features[3] <= 1)
+                or np.any(features[4:] < -60) or np.any(features[4:] > 0)):
+            raise ValueError("Invalid voice delivery features.")
+        tensors["delivery"] = features
+    primary = shape[3] - 2
+    if f"{name}.lengths" in raw:
+        lengths = raw[f"{name}.lengths"]
+        if (lengths.ndim != 1 or lengths.dtype != mx.int32 or not 2 <= lengths.size <= 4
+                or min(lengths.tolist()) < 1 or sum(lengths.tolist()) != primary):
+            raise ValueError("Invalid reference lengths.")
+        primary = lengths[0].item()
     if any(f"{name}.{key}" in raw for key in ("prompt", "transcript")):
         prompt = raw.get(f"{name}.prompt")
         words = raw.get(f"{name}.transcript")
-        if (prompt is None or prompt.shape != (1, shape[3] - 2, 4, 64)
+        if (prompt is None or prompt.shape != (1, primary, 4, 64)
                 or prompt.shape[1] > 188 or prompt.dtype != mx.bfloat16
                 or not mx.all(mx.isfinite(prompt)).item()):
             raise ValueError("Invalid continuation audio.")
@@ -701,7 +716,7 @@ def _audio_quality(wav, sr):
 
 
 def _score_candidates(candidates: list, ref_feat: np.ndarray, sr: int = SAMPLE_RATE, scores=None,
-                      words=0, target=None) -> int:
+                      words=0, target=None, *, diagnostics=None) -> int:
     """Rank batched candidates by single-voice clarity, clean pauses, speaker match, and pace consensus."""
     if len(candidates) == 1:
         return 0
@@ -739,6 +754,9 @@ def _score_candidates(candidates: list, ref_feat: np.ndarray, sr: int = SAMPLE_R
         score = quality + 1.6 * sim - 2.2 * dur_dev - stop_pen
         ranked[idx] = score, quality, sim
 
+    if diagnostics is not None:
+        diagnostics.update({i: dict(score=score, clarity=quality, latent_similarity=sim)
+                            for i, (score, quality, sim) in ranked.items()})
     if not ranked:
         return 0
     best = max(ranked, key=lambda i: ranked[i][0])
@@ -754,6 +772,9 @@ def _score_candidates(candidates: list, ref_feat: np.ndarray, sr: int = SAMPLE_R
         wpm = speech_pace.estimate(words, wave, sr)
         if stopped and wpm and quality >= clarity - 0.20 and sim >= speaker - 0.06:
             eligible[i] = score - 2.5 * speech_pace.distance(wpm, target)
+    if diagnostics is not None:
+        for i, row in diagnostics.items():
+            row["pace_score"] = eligible.get(i) if best in eligible else None
     return max(eligible, key=eligible.get) if best in eligible else best
 
 
@@ -878,8 +899,12 @@ class CaramelEngine:
                 self.voices.pop(path.stem, None)
                 if self._last_render and self._last_render.key[1] == path.stem:
                     self._last_render = None
-            self.voices.update(_load_profiles(changed))
-            self._profile_versions = versions
+            loaded = dict(_load_profiles(changed))
+            self.voices.update(loaded)
+            # Only record versions for profiles that loaded cleanly so transient errors are retried.
+            next_versions = {p: v for p, v in self._profile_versions.items() if p not in removed and p not in changed}
+            next_versions.update({p: versions[p] for p in changed if p.stem in loaded})
+            self._profile_versions = next_versions
         builtins = tuple(name for name in VOICES if name in self.voices)
         return (*builtins, *sorted(self.voices.keys() - set(VOICES)))
 
@@ -887,7 +912,8 @@ class CaramelEngine:
         names = self.refresh_voices()
         return {"voices": names, "prompted": [v for v in names if "prompt" in self.voices[v]],
                 "reference_wpm": {v: self.voices[v]["wpm"] for v in names if "wpm" in self.voices[v]},
-                "match_ready": voice_match.ready(),
+                "match_ready": voice_match.ready(), "reference_preview": True,
+                "delivery_voices": [v for v in names if "delivery" in self.voices[v]],
                 "match_voices": [v for v in names if "speaker" in self.voices[v]]}
 
     def _paced_text(self, text, voice, style, pace):
@@ -917,7 +943,7 @@ class CaramelEngine:
                         raise ValueError("No take finished. Shorten the line or change the seed.")
                     yield PAUSE_RE.sub(" ", text), [job.result() for job in pending]
 
-        winners = voice_match.select(profile, generate_groups(), SAMPLE_RATE, target)
+        winners = voice_match.select(profile, generate_groups(), SAMPLE_RATE, target, expressive=style != "normal")
         return [self._save(wave, voice, output, start) for wave in winners]
 
     def _prefill(self, v, text_ids, prompt):
@@ -1199,6 +1225,36 @@ class CaramelEngine:
         best = _score_candidates(decoded, self.voices[voice]["vec"], SAMPLE_RATE, scores,
                                  speech_pace.word_count(text), target)
         return _master_audio(decoded[best][1], SAMPLE_RATE)
+
+    def compare_takes(self, text, voice, seed, style, *, steps=16,
+                      schedule="cosine125_180", pace="natural"):
+        """Decode one batch for both selectors without touching the render cache."""
+        start = time.perf_counter()
+        profile = self.voices[voice]
+        target = speech_pace.target_wpm(pace, profile)
+        script = self._paced_text(text, voice, style, pace)
+        raw = self._patches_batch(script, voice, seed, steps, style, schedule, 4)
+        scores = {}
+        try:
+            decoded = list(self._iter_takes(raw, {}))
+            default = _score_candidates(decoded, profile["vec"], SAMPLE_RATE,
+                                        words=speech_pace.word_count(text), target=target,
+                                        diagnostics=scores)
+            waves = [_master_audio(wave, SAMPLE_RATE) for _, wave, _ in decoded]
+        finally:
+            mx.clear_cache()
+        rendered = time.perf_counter() - start
+        stopped = [stop for _, _, stop in decoded]
+        match, match_scores = None, {}
+        if "speaker" in profile:
+            indices = [i for i, stop in enumerate(stopped) if stop]
+            if indices:
+                match, match_scores = voice_match.inspect_takes(
+                    profile, PAUSE_RE.sub(" ", text), waves, indices, SAMPLE_RATE, target,
+                    expressive=style != "normal")
+        return dict(waves=waves, stopped=stopped, default=default, match=match,
+                    default_scores=scores, match_scores=match_scores, render_seconds=rendered,
+                    seconds=time.perf_counter() - start)
 
     def generate_many(self, texts: List[str], voice: str = VOICES[0], seed: int = 697,
                       steps: int = 16, style: str = "normal", schedule: str = "cosine125_180",

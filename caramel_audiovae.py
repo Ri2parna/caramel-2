@@ -119,41 +119,48 @@ class AudioVAEEncoder:
 
     def encode_reference(self, path: str | Path, max_seconds: float, patch_size: int, *, full_clip=False):
         """Also return the exact unpadded 16 kHz clip for optional speaker matching."""
-        if not 1 <= max_seconds <= MAX_CLONE_SECONDS:
-            raise ValueError("Use between 1 and 60 seconds of reference audio.")
-        try:
-            with sf.SoundFile(str(path)) as source:
-                sr = source.samplerate
-                if source.channels not in (1, 2):
-                    raise ValueError("Choose a mono or stereo recording.")
-                if not 8000 <= sr <= 384000:
-                    raise ValueError("Choose a recording sampled at 8 to 384 kHz.")
-                if full_clip and source.frames > int(sr * max_seconds):
-                    raise ValueError(f"Use a complete transcribed clip up to {max_seconds:g} seconds. "
-                                     "The transcript must match the entire recording.")
-                audio = source.read(frames=int(sr * max_seconds), dtype="float32", always_2d=True)
-        except sf.SoundFileError as exc:
-            raise ValueError("Cannot read this recording. Try a WAV or FLAC file.") from exc
-        if len(audio) < sr:
-            raise ValueError("Choose a recording with at least one second of speech.")
-        audio = audio.mean(axis=1)
-        if not np.isfinite(audio).all():
-            raise ValueError("Recording contains invalid audio samples.")
-        if np.ptp(audio) < 1e-4:
-            raise ValueError("Recording is silent or too quiet. Choose a clearer clip.")
+        audio, sr = read_reference(path, max_seconds, full_clip=full_clip)
+        return encode_audio(self, audio, patch_size), sr, audio
 
-        if sr != SAMPLE_RATE:
-            audio = signal.resample_poly(audio, SAMPLE_RATE, sr).astype(np.float32)
 
-        # The VAE is causal. Encoding a padded waveform preserves the final
-        # partial patch, unlike appending zero latent vectors after encoding.
-        reference = audio
-        pad = (-len(audio)) % (HOP * patch_size)
-        if pad:
-            audio = np.pad(audio, (0, pad))
-        latent = self(mx.array(audio[None, :, None]))
-        mx.eval(latent)
-        return latent, sr, reference
+def read_reference(path, max_seconds, *, full_clip=False):
+    if not 1 <= max_seconds <= MAX_CLONE_SECONDS:
+        raise ValueError("Use between 1 and 60 seconds of reference audio.")
+    try:
+        with sf.SoundFile(str(path)) as source:
+            sr = source.samplerate
+            if source.channels not in (1, 2):
+                raise ValueError("Choose a mono or stereo recording.")
+            if not 8000 <= sr <= 384000:
+                raise ValueError("Choose a recording sampled at 8 to 384 kHz.")
+            if full_clip and source.frames > int(sr * max_seconds):
+                raise ValueError(f"Use a complete transcribed clip up to {max_seconds:g} seconds. "
+                                 "The transcript must match the entire recording.")
+            audio = source.read(frames=int(sr * max_seconds), dtype="float32", always_2d=True)
+    except sf.SoundFileError as exc:
+        raise ValueError("Cannot read this recording. Try a WAV or FLAC file.") from exc
+    if len(audio) < sr:
+        raise ValueError("Choose a recording with at least one second of speech.")
+    audio = audio.mean(axis=1)
+    if not np.isfinite(audio).all():
+        raise ValueError("Recording contains invalid audio samples.")
+    if np.ptp(audio) < 1e-4:
+        raise ValueError("Recording is silent or too quiet. Choose a clearer clip.")
+
+    if sr != SAMPLE_RATE:
+        audio = signal.resample_poly(audio, SAMPLE_RATE, sr).astype(np.float32)
+
+    return audio, sr
+
+
+def encode_audio(encoder, audio, patch_size, *, continuation=False):
+    # Left padding keeps continuation aligned to the final real sample.
+    pad = (-len(audio)) % (HOP * patch_size)
+    if pad:
+        audio = np.pad(audio, (pad, 0) if continuation else (0, pad))
+    latent = encoder(mx.array(audio[None, :, None]))
+    mx.eval(latent)
+    return latent
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ import re
 
 import soundfile as sf
 
-from evaluation_metrics import activity
+from evaluation_models import activity
 
 PACES = ("natural", "relaxed", "brisk", "original")
 DEFAULT_WPM = 175
